@@ -1,0 +1,120 @@
+
+<!DOCTYPE html>
+<html lang="mr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Digital Wani - Shopkeepers</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#f1f5f9;font-family:Arial,sans-serif;color:#172554}
+header{background:linear-gradient(120deg,#063970,#087e8b);color:white;padding:20px}
+header h2{margin:0}
+main{max-width:1000px;margin:auto;padding:16px}
+.back{background:white;color:#075985;padding:10px 15px;border:0;border-radius:8px;margin-top:12px}
+.search{width:100%;padding:14px;border:1px solid #cbd5e1;border-radius:10px;font-size:16px;margin:15px 0}
+.summary,.card{background:white;padding:16px;border-radius:12px;margin-bottom:13px;box-shadow:0 2px 8px #0001}
+.card h3{color:#075985;margin:0 0 10px}
+.card p{font-size:14px;margin:7px 0}
+.status{background:#fef3c7;color:#92400e;padding:5px 10px;border-radius:20px;font-size:12px}
+#message{color:#b91c1c;padding:10px}
+</style>
+</head>
+<body>
+<header>
+<h2>🏪 दुकानदार व्यवस्थापन</h2>
+<p>Digital Wani Admin Panel</p>
+<button class="back" onclick="location.href='admin-dashboard.html'">← Dashboard</button>
+</header>
+
+<main>
+<div class="summary">
+<h3>दुकानदार नोंदणी</h3>
+<p>नोंदणी फी: ₹149 प्रति महिना</p>
+<p>एकूण दुकानदार: <b id="total">0</b></p>
+</div>
+
+<input class="search" id="search" placeholder="नाव, दुकान किंवा गाव शोधा...">
+<div id="message">माहिती तपासत आहोत...</div>
+<div id="list"></div>
+</main>
+
+<script type="module">
+import {auth,db} from "./firebase-config.js";
+import {onAuthStateChanged,signOut}
+from "https://www.gstatic.com/firebasejs/11.6.0/firebase-auth.js";
+import {collection,getDocs,doc,getDoc}
+from "https://www.gstatic.com/firebasejs/11.6.0/firebase-firestore.js";
+
+const list=document.getElementById("list");
+const message=document.getElementById("message");
+const search=document.getElementById("search");
+let records=[];
+
+onAuthStateChanged(auth,async(user)=>{
+ if(!user){
+  location.replace("admin-login.html");
+  return;
+ }
+ try{
+  const a=await getDoc(doc(db,"admins",user.uid));
+  if(!a.exists() || a.data().active!==true){
+   await signOut(auth);
+   location.replace("admin-login.html");
+   return;
+  }
+  await load();
+ }catch(e){
+  message.textContent="माहिती मिळवता आली नाही.";
+ }
+});
+
+async function load(){
+ try{
+  const snap=await getDocs(collection(db,"shopkeepers"));
+  records=snap.docs.map(d=>({id:d.id,...d.data()}));
+  document.getElementById("total").textContent=records.length;
+  message.textContent=records.length?"":"अजून दुकानदार नोंदणीकृत नाहीत.";
+  show(records);
+ }catch(e){
+  message.textContent="दुकानदार माहिती पाहण्यासाठी Firestore Rules मध्ये Admin परवानगी आवश्यक आहे.";
+ }
+}
+
+function show(data){
+ list.innerHTML="";
+ data.forEach(s=>{
+  const card=document.createElement("div");
+  card.className="card";
+  const h=document.createElement("h3");
+  h.textContent=s.shopName||s.name||"दुकानदार";
+  card.appendChild(h);
+  [
+   "नाव: "+(s.name||"-"),
+   "मोबाईल: "+(s.mobile||"-"),
+   "गाव: "+(s.village||"-"),
+   "पत्ता: "+(s.address||"-"),
+   "ईमेल: "+(s.email||"-")
+  ].forEach(t=>{
+   const p=document.createElement("p");
+   p.textContent=t;
+   card.appendChild(p);
+  });
+  const status=document.createElement("span");
+  status.className="status";
+  status.textContent=s.status||"स्थिती उपलब्ध नाही";
+  card.appendChild(status);
+  list.appendChild(card);
+ });
+}
+
+search.addEventListener("input",()=>{
+ const q=search.value.toLowerCase().trim();
+ show(records.filter(s=>
+ [s.name,s.shopName,s.mobile,s.village]
+ .some(v=>String(v||"").toLowerCase().includes(q))
+ ));
+});
+</script>
+</body>
+</html>
