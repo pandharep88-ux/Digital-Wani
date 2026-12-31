@@ -1,0 +1,69 @@
+
+<!DOCTYPE html>
+<html lang="mr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>नागरिक नोंदणी - Digital Wani</title>
+<style>
+body{font-family:Arial;background:#eef4f8;margin:0;padding:20px}
+.box{max-width:430px;margin:20px auto;background:white;padding:22px;border-radius:15px;box-shadow:0 3px 15px #0002}
+h2{text-align:center;color:#075985}
+input,select{width:100%;padding:13px;margin:8px 0;border:1px solid #ccd5df;border-radius:8px;box-sizing:border-box}
+button{width:100%;padding:13px;background:#087eaa;color:white;border:0;border-radius:8px;font-size:16px}
+a{color:#087eaa}
+</style>
+</head>
+<body>
+<div class="box">
+<h2>👨‍👩‍👧 नागरिक नोंदणी</h2>
+<form id="registerForm">
+<input id="name" placeholder="पूर्ण नाव" required>
+<input id="mobile" type="tel" placeholder="मोबाईल नंबर" pattern="[0-9]{10}" maxlength="10" required>
+<input id="village" placeholder="गावाचे नाव" required>
+<input id="address" placeholder="पूर्ण पत्ता" required>
+<input id="email" type="email" placeholder="ई-मेल (ऐच्छिक)">
+<input id="password" type="password" placeholder="Password (किमान 8 अक्षरे)" minlength="8" required>
+<input id="confirmPassword" type="password" placeholder="Confirm Password" minlength="8" required>
+<button type="submit">नोंदणी करा</button>
+</form>
+<p style="text-align:center">आधीच नोंदणी केली आहे? <a href="citizen-login.html">Login करा</a></p>
+<p style="text-align:center"><a href="index.html">मुख्य पेजवर जा</a></p>
+<p id="message"></p>
+</div>
+<script type="module">
+import {auth,db} from "./firebase-config.js";
+import {createUserWithEmailAndPassword} from "https://www.gstatic.com/firebasejs/11.6.0/firebase-auth.js";
+import {doc,setDoc,serverTimestamp} from "https://www.gstatic.com/firebasejs/11.6.0/firebase-firestore.js";
+
+document.getElementById("registerForm").addEventListener("submit",async(e)=>{
+e.preventDefault();
+const name=document.getElementById("name").value.trim();
+const mobile=document.getElementById("mobile").value.trim();
+const village=document.getElementById("village").value.trim();
+const address=document.getElementById("address").value.trim();
+const email=document.getElementById("email").value.trim();
+const password=document.getElementById("password").value;
+const confirm=document.getElementById("confirmPassword").value;
+const message=document.getElementById("message");
+
+if(password!==confirm){message.textContent="दोन्ही Password सारखे असावेत.";return;}
+if(!email){message.textContent="नोंदणीसाठी ई-मेल आवश्यक आहे. पुढील आवृत्तीत मोबाईल OTP जोडता येईल.";return;}
+
+try{
+const result=await createUserWithEmailAndPassword(auth,email,password);
+await setDoc(doc(db,"citizens",result.user.uid),{
+name,mobile,village,address,email,
+role:"citizen",
+createdAt:serverTimestamp(),
+membership:"basic"
+});
+message.textContent="नागरिक नोंदणी यशस्वी!";
+document.getElementById("registerForm").reset();
+}catch(error){
+message.textContent="नोंदणी झाली नाही: "+error.message;
+}
+});
+</script>
+</body>
+</html>
