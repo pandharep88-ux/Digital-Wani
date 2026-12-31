@@ -9,131 +9,103 @@
 <style>
 *{box-sizing:border-box}
 body{margin:0;font-family:Arial,sans-serif;background:#f1f5f9;color:#172554}
-header{
- background:linear-gradient(120deg,#063970,#087e8b);
- color:white;padding:22px 18px;
-}
+header{background:linear-gradient(120deg,#063970,#087e8b);color:white;padding:22px 18px}
 header h2{margin:0;font-size:24px}
 header p{font-size:13px;margin:7px 0}
 .container{max-width:1100px;margin:auto;padding:17px}
 .top{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap}
-.logout{background:#dc2626;color:white;padding:11px 16px;border:0;border-radius:8px}
+.logout{background:#dc2626;color:white;padding:11px 16px;border:0;border-radius:8px;cursor:pointer}
 h3{margin:24px 0 13px}
 .stats{display:grid;grid-template-columns:repeat(2,1fr);gap:12px}
 .stat{background:white;padding:17px;border-radius:13px;box-shadow:0 3px 12px #0000000b}
 .stat strong{font-size:25px;color:#075985}
 .stat p{margin:6px 0 0;color:#64748b;font-size:13px}
 .menu{display:grid;grid-template-columns:repeat(2,1fr);gap:13px}
-.item{
- background:white;border:1px solid #e2e8f0;
- border-radius:14px;padding:21px 9px;text-align:center;
- cursor:pointer;box-shadow:0 3px 12px #0000000b;
-}
+.item{background:white;border:1px solid #e2e8f0;border-radius:14px;padding:21px 9px;text-align:center;cursor:pointer;box-shadow:0 3px 12px #0000000b}
 .item:active{transform:scale(.97)}
 .emoji{font-size:32px}
 .item b{display:block;margin-top:9px;font-size:14px}
 .item small{display:block;color:#64748b;margin-top:5px}
 .note{background:#fff7ed;color:#9a3412;padding:14px;border-radius:10px;font-size:13px;margin-top:20px}
 footer{text-align:center;padding:22px;color:#64748b;font-size:12px}
-@media(min-width:700px){
-.stats{grid-template-columns:repeat(4,1fr)}
-.menu{grid-template-columns:repeat(4,1fr)}
-}
+@media(min-width:700px){.stats{grid-template-columns:repeat(4,1fr)}.menu{grid-template-columns:repeat(4,1fr)}}
 </style>
 </head>
 <body>
-
 <header>
- <div class="top">
-  <div>
-   <h2>🌐 Digital Wani</h2>
-   <p>आपला तालुका • आपली माणसं • आपला व्यवसाय</p>
-   <b>ADMIN CONTROL PANEL</b>
-  </div>
-  <button class="logout" id="logoutBtn">Logout</button>
- </div>
+<div class="top">
+<div>
+<h2>🌐 Digital Wani</h2>
+<p>आपला तालुका • आपली माणसं • आपला व्यवसाय</p>
+<b>ADMIN CONTROL PANEL</b>
+</div>
+<button class="logout" id="logoutBtn">Logout</button>
+</div>
 </header>
 
 <main class="container">
-
 <h3>📊 Dashboard Overview</h3>
 <div class="stats">
- <div class="stat"><strong id="citizenCount">—</strong><p>नागरिक</p></div>
- <div class="stat"><strong id="shopCount">—</strong><p>दुकानदार</p></div>
- <div class="stat"><strong id="farmerCount">—</strong><p>शेतकरी</p></div>
- <div class="stat"><strong id="otherCount">—</strong><p>इतर सदस्य</p></div>
+<div class="stat"><strong>—</strong><p>नागरिक</p></div>
+<div class="stat"><strong>—</strong><p>दुकानदार</p></div>
+<div class="stat"><strong>—</strong><p>शेतकरी</p></div>
+<div class="stat"><strong>—</strong><p>इतर सदस्य</p></div>
 </div>
 
 <h3>⚙️ व्यवस्थापन विभाग</h3>
 <div class="menu">
 
- <div class="item" onclick="openSection('नागरिक व्यवस्थापन')">
-  <div class="emoji">👥</div><b>नागरिक</b>
-  <small>नागरिक माहिती</small>
- </div>
+<div class="item" onclick="openSection('नागरिक व्यवस्थापन')">
+<div class="emoji">👥</div><b>नागरिक</b><small>नागरिक माहिती</small>
+</div>
 
- <div class="item" onclick="openSection('दुकानदार व्यवस्थापन')">
-  <div class="emoji">🏪</div><b>दुकानदार</b>
-  <small>दुकान माहिती</small>
- </div>
+<div class="item" onclick="openSection('दुकानदार व्यवस्थापन')">
+<div class="emoji">🏪</div><b>दुकानदार</b><small>दुकान माहिती</small>
+</div>
 
- <div class="item" onclick="openSection('शेतकरी व्यवस्थापन')">
-  <div class="emoji">🌾</div><b>शेतकरी</b>
-  <small>शेतकरी माहिती</small>
- </div>
+<div class="item" onclick="openSection('शेतकरी व्यवस्थापन')">
+<div class="emoji">🌾</div><b>शेतकरी</b><small>शेतकरी माहिती</small>
+</div>
 
- <div class="item" onclick="openSection('व्यावसायिक व्यवस्थापन')">
-  <div class="emoji">🧰</div><b>व्यावसायिक</b>
-  <small>व्यवसाय माहिती</small>
- </div>
+<div class="item" onclick="openSection('व्यावसायिक व्यवस्थापन')">
+<div class="emoji">🧰</div><b>व्यावसायिक</b><small>व्यवसाय माहिती</small>
+</div>
 
- <div class="item" onclick="openSection('मजूर व्यवस्थापन')">
-  <div class="emoji">👷</div><b>मजूर</b>
-  <small>कामगार माहिती</small>
- </div>
+<div class="item" onclick="openSection('मजूर व्यवस्थापन')">
+<div class="emoji">👷</div><b>मजूर</b><small>कामगार माहिती</small>
+</div>
 
- <div class="item" onclick="openSection('गाव व्यवस्थापन')">
-  <div class="emoji">🏘️</div><b>गाव व्यवस्थापन</b>
-  <small>गावांची नोंद</small>
- </div>
+<div class="item" onclick="openSection('गाव व्यवस्थापन')">
+<div class="emoji">🏘️</div><b>गाव व्यवस्थापन</b><small>गावांची नोंद</small>
+</div>
 
- <div class="item" onclick="openSection('फी व पेमेंट')">
-  <div class="emoji">💰</div><b>फी व पेमेंट</b>
-  <small>फी आणि पावत्या</small>
- </div>
+<div class="item" onclick="openSection('फी व पेमेंट')">
+<div class="emoji">💰</div><b>फी व पेमेंट</b><small>फी आणि पावत्या</small>
+</div>
 
- <div class="item" onclick="openSection('Reports')">
-  <div class="emoji">📈</div><b>Reports</b>
-  <small>मासिक अहवाल</small>
- </div>
+<div class="item" onclick="openSection('Reports')">
+<div class="emoji">📈</div><b>Reports</b><small>मासिक अहवाल</small>
+</div>
 
- <div class="item" onclick="openSection('Settings')">
-  <div class="emoji">⚙️</div><b>Settings</b>
-  <small>ॲप सेटिंग</small>
- </div>
+<div class="item" onclick="openSection('Settings')">
+<div class="emoji">⚙️</div><b>Settings</b><small>ॲप सेटिंग</small>
+</div>
 
 </div>
 
 <div class="note">
-<strong>सूचना:</strong> Dashboard मधील काही विभागांची प्रत्यक्ष कामे अजून तयार होत आहेत. प्रत्येक विभाग सुरक्षितपणे जोडला जाईल.
+<strong>सूचना:</strong> सर्व विभागांची प्रत्यक्ष कार्यप्रणाली टप्प्याटप्प्याने जोडली जात आहे.
 </div>
-
 </main>
 
-<footer>
-Digital Wani © 2026
-</footer>
+<footer>Digital Wani © 2026</footer>
 
 <script type="module">
 import {auth,db} from "./firebase-config.js";
-
-import {
- onAuthStateChanged,signOut
-} from "https://www.gstatic.com/firebasejs/11.6.0/firebase-auth.js";
-
-import {
- doc,getDoc
-} from "https://www.gstatic.com/firebasejs/11.6.0/firebase-firestore.js";
+import {onAuthStateChanged,signOut}
+from "https://www.gstatic.com/firebasejs/11.6.0/firebase-auth.js";
+import {doc,getDoc}
+from "https://www.gstatic.com/firebasejs/11.6.0/firebase-firestore.js";
 
 let verifiedAdmin=false;
 
@@ -142,20 +114,16 @@ onAuthStateChanged(auth,async(user)=>{
   location.replace("./admin-login.html");
   return;
  }
-
  try{
   const snap=await getDoc(doc(db,"admins",user.uid));
-
   if(!snap.exists() || snap.data().active!==true){
    await signOut(auth);
    location.replace("./admin-login.html");
    return;
   }
-
   verifiedAdmin=true;
-
  }catch(error){
-  alert("Admin तपासणी अयशस्वी. पुन्हा Login करा.");
+  alert("Admin तपासणी अयशस्वी.");
   await signOut(auth);
   location.replace("./admin-login.html");
  }
@@ -167,27 +135,22 @@ document.getElementById("logoutBtn").addEventListener("click",async()=>{
 });
 
 window.openSection=function(name){
-
  if(!verifiedAdmin){
-  alert("कृपया Admin Login पूर्ण होण्याची वाट पाहा.");
+  alert("Admin Login तपासणी सुरू आहे.");
   return;
  }
-
- if(name==="नागरिक व्यवस्थापन"){
-  location.href="./admin-citizens.html";
- }
- else if(name==="दुकानदार व्यवस्थापन"){
-  location.href="./admin-shopkeepers.html";
- }
- else if(name==="शेतकरी व्यवस्थापन"){
-  location.href="./admin-farmers.html";
- }
- else{
+ const pages={
+  "नागरिक व्यवस्थापन":"admin-citizens.html",
+  "दुकानदार व्यवस्थापन":"admin-shopkeepers.html",
+  "शेतकरी व्यवस्थापन":"admin-farmers.html",
+  "व्यावसायिक व्यवस्थापन":"admin-professionals.html"
+ };
+ if(pages[name]){
+  location.href="./"+pages[name];
+ }else{
   alert(name+" विभाग पुढील टप्प्यात तयार केला जाईल.");
  }
-
 };
 </script>
-
 </body>
 </html>
