@@ -94,11 +94,23 @@ document.getElementById("logoutBtn").addEventListener("click",async()=>{
 
 window.openSection=function(name){
  if(name==="नागरिक व्यवस्थापन"){
+
+window.openSection=function(name){
+
+ if(name==="नागरिक व्यवस्थापन"){
    window.location.href="./admin-citizens.html";
- } else {
+ }
+
+ else if(name==="दुकानदार व्यवस्थापन"){
+   window.location.href="./admin-shopkeepers.html";
+ }
+
+ else {
    alert(name+" विभाग लवकरच सुरू होईल.");
  }
+
 }
+
 </script>
 </body>
 </html>
