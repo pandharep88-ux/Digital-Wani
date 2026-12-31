@@ -93,7 +93,11 @@ document.getElementById("logoutBtn").addEventListener("click",async()=>{
 });
 
 window.openSection=function(name){
- alert(name+" विभाग पुढील टप्प्यात तयार केला जाईल.");
+ if(name==="नागरिक व्यवस्थापन"){
+   window.location.href="./admin-citizens.html";
+ } else {
+   alert(name+" विभाग लवकरच सुरू होईल.");
+ }
 }
 </script>
 </body>
