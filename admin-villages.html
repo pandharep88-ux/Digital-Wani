@@ -1,0 +1,265 @@
+
+<!DOCTYPE html>
+<html lang="mr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Digital Wani | गाव व्यवस्थापन</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;font-family:Arial,sans-serif;background:#f1f5f9;color:#172554}
+header{background:linear-gradient(120deg,#063970,#087e8b);color:white;padding:20px}
+header h2{margin:0}
+header p{margin:7px 0 0;font-size:13px}
+main{max-width:950px;margin:auto;padding:16px}
+button{padding:11px 15px;border:0;border-radius:8px;cursor:pointer}
+.back{background:#e2e8f0;color:#172554}
+.panel{background:white;padding:17px;border-radius:13px;margin-top:16px;box-shadow:0 3px 12px #0000000b}
+input{width:100%;padding:13px;margin:7px 0 12px;border:1px solid #cbd5e1;border-radius:8px;font-size:15px}
+.add{background:#087e8b;color:white;width:100%;font-weight:bold}
+.search{margin-top:15px}
+.village{background:white;padding:15px;border-radius:12px;margin:12px 0;box-shadow:0 3px 12px #0000000b}
+.village h3{margin:0 0 8px}
+.village p{margin:6px 0;color:#64748b;font-size:14px}
+.status{font-size:12px;font-weight:bold}
+.active{color:#15803d}
+.inactive{color:#dc2626}
+.actions{display:flex;gap:8px;margin-top:12px;flex-wrap:wrap}
+.edit{background:#dbeafe;color:#1d4ed8}
+.toggle{background:#ffedd5;color:#9a3412}
+#message{padding:12px;color:#475569}
+</style>
+</head>
+<body>
+
+<header>
+<h2>🏘️ गाव व्यवस्थापन</h2>
+<p>Digital Wani | Admin Control</p>
+</header>
+
+<main>
+<button class="back" onclick="location.href='./admin-dashboard.html'">← Dashboard</button>
+
+<div class="panel">
+<h3>➕ नवीन गाव जोडा</h3>
+<form id="villageForm">
+<label>गावाचे नाव</label>
+<input id="villageName" required placeholder="उदा. नेरड">
+
+<label>तालुका</label>
+<input id="taluka" required value="वणी">
+
+<button class="add" type="submit">गावाची नोंद करा</button>
+</form>
+</div>
+
+<input class="search" id="search" placeholder="गाव शोधा...">
+
+<div id="message">गावांची माहिती लोड होत आहे...</div>
+<div id="villageList"></div>
+</main>
+
+<script type="module">
+import {auth,db} from "./firebase-config.js";
+
+import {onAuthStateChanged}
+from "https://www.gstatic.com/firebasejs/11.6.0/firebase-auth.js";
+
+import {
+doc,getDoc,collection,getDocs,addDoc,updateDoc,
+serverTimestamp
+}
+from "https://www.gstatic.com/firebasejs/11.6.0/firebase-firestore.js";
+
+const form=document.getElementById("villageForm");
+const villageName=document.getElementById("villageName");
+const taluka=document.getElementById("taluka");
+const search=document.getElementById("search");
+const list=document.getElementById("villageList");
+const message=document.getElementById("message");
+
+let adminReady=false;
+let villages=[];
+
+onAuthStateChanged(auth,async(user)=>{
+ if(!user){
+  location.replace("./admin-login.html");
+  return;
+ }
+
+ try{
+  const admin=await getDoc(doc(db,"admins",user.uid));
+
+  if(!admin.exists() || admin.data().active!==true){
+   location.replace("./admin-login.html");
+   return;
+  }
+
+  adminReady=true;
+  await loadVillages();
+
+ }catch(error){
+  message.textContent="Admin तपासणी किंवा गावांची माहिती मिळवता आली नाही.";
+ }
+});
+
+async function loadVillages(){
+ try{
+  const snap=await getDocs(collection(db,"villages"));
+
+  villages=snap.docs.map(d=>({
+   id:d.id,
+   ...d.data()
+  }));
+
+  renderVillages();
+  message.textContent="एकूण गावांच्या नोंदी: "+villages.length;
+
+ }catch(error){
+  message.textContent="गावांची माहिती वाचण्याची परवानगी नाही. Firestore Rules अपडेट करणे आवश्यक आहे.";
+ }
+}
+
+form.addEventListener("submit",async(e)=>{
+ e.preventDefault();
+
+ if(!adminReady){
+  alert("Admin Login आवश्यक आहे.");
+  return;
+ }
+
+ const name=villageName.value.trim();
+ const talukaName=taluka.value.trim();
+
+ if(!name || !talukaName){
+  alert("गावाचे नाव आणि तालुका भरा.");
+  return;
+ }
+
+ const exists=villages.some(v=>
+  String(v.villageName||"").toLowerCase()===name.toLowerCase() &&
+  String(v.taluka||"").toLowerCase()===talukaName.toLowerCase()
+ );
+
+ if(exists){
+  alert("हे गाव आधीच नोंदवले आहे.");
+  return;
+ }
+
+ try{
+  await addDoc(collection(db,"villages"),{
+   villageName:name,
+   taluka:talukaName,
+   active:true,
+   createdAt:serverTimestamp()
+  });
+
+  alert("गावाची नोंद झाली.");
+  form.reset();
+  taluka.value="वणी";
+  await loadVillages();
+
+ }catch(error){
+  alert("नोंद करता आली नाही. Firestore Rules तपासा.");
+ }
+});
+
+function renderVillages(){
+ list.innerHTML="";
+
+ const q=search.value.trim().toLowerCase();
+
+ const filtered=villages.filter(v=>
+  String(v.villageName||"").toLowerCase().includes(q) ||
+  String(v.taluka||"").toLowerCase().includes(q)
+ );
+
+ if(filtered.length===0){
+  list.textContent="गावांची नोंद उपलब्ध नाही.";
+  return;
+ }
+
+ filtered.forEach(v=>{
+  const card=document.createElement("div");
+  card.className="village";
+
+  const heading=document.createElement("h3");
+  heading.textContent="🏘️ "+(v.villageName||"नाव नाही");
+  card.appendChild(heading);
+
+  const p=document.createElement("p");
+  p.textContent="तालुका: "+(v.taluka||"—");
+  card.appendChild(p);
+
+  const status=document.createElement("div");
+  status.className="status "+(v.active===false?"inactive":"active");
+  status.textContent=v.active===false?"निष्क्रिय":"सक्रिय";
+  card.appendChild(status);
+
+  const actions=document.createElement("div");
+  actions.className="actions";
+
+  const edit=document.createElement("button");
+  edit.className="edit";
+  edit.textContent="✏️ नाव बदला";
+  edit.onclick=()=>editVillage(v);
+  actions.appendChild(edit);
+
+  const toggle=document.createElement("button");
+  toggle.className="toggle";
+  toggle.textContent=v.active===false?"सक्रिय करा":"निष्क्रिय करा";
+  toggle.onclick=()=>toggleVillage(v);
+  actions.appendChild(toggle);
+
+  card.appendChild(actions);
+  list.appendChild(card);
+ });
+}
+
+async function editVillage(v){
+ if(!adminReady)return;
+
+ const newName=prompt("गावाचे नवीन नाव:",v.villageName||"");
+ if(newName===null)return;
+
+ const newTaluka=prompt("तालुका:",v.taluka||"वणी");
+ if(newTaluka===null)return;
+
+ if(!newName.trim() || !newTaluka.trim()){
+  alert("गावाचे नाव आणि तालुका आवश्यक आहे.");
+  return;
+ }
+
+ try{
+  await updateDoc(doc(db,"villages",v.id),{
+   villageName:newName.trim(),
+   taluka:newTaluka.trim()
+  });
+
+  await loadVillages();
+ }catch(error){
+  alert("बदल करता आले नाहीत. Firestore Rules तपासा.");
+ }
+}
+
+async function toggleVillage(v){
+ if(!adminReady)return;
+
+ const next=v.active===false;
+ if(!confirm(next?"हे गाव सक्रिय करायचे?":"हे गाव निष्क्रिय करायचे?"))return;
+
+ try{
+  await updateDoc(doc(db,"villages",v.id),{
+   active:next
+  });
+
+  await loadVillages();
+ }catch(error){
+  alert("स्थिती बदलता आली नाही. Firestore Rules तपासा.");
+ }
+}
+
+search.addEventListener("input",renderVillages);
+</script>
+</body>
+</html>
