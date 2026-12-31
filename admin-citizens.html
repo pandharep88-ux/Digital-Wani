@@ -1,0 +1,136 @@
+
+<!DOCTYPE html>
+<html lang="mr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Digital Wani - Citizen Management</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#f1f5f9;font-family:Arial,sans-serif;color:#172554}
+header{background:#075985;color:white;padding:20px}
+header h2{margin:0}
+main{max-width:1000px;margin:auto;padding:16px}
+.back{background:white;color:#075985;border:0;padding:10px 15px;border-radius:8px;margin-top:12px}
+.search{width:100%;padding:14px;border:1px solid #cbd5e1;border-radius:10px;font-size:16px;margin:15px 0}
+.count{background:white;padding:14px;border-radius:10px;margin-bottom:14px}
+.card{background:white;padding:16px;border-radius:12px;margin-bottom:12px;box-shadow:0 2px 8px #0001}
+.card h3{margin:0 0 10px;color:#075985}
+.card p{margin:7px 0;font-size:14px}
+.status{display:inline-block;background:#dcfce7;color:#166534;padding:5px 9px;border-radius:20px;font-size:12px}
+#message{padding:12px;color:#b91c1c}
+</style>
+</head>
+<body>
+<header>
+<h2>👥 नागरिक व्यवस्थापन</h2>
+<p>Digital Wani Admin Panel</p>
+<button class="back" onclick="location.href='admin-dashboard.html'">← Dashboard</button>
+</header>
+
+<main>
+<input class="search" id="search" placeholder="नाव, मोबाईल किंवा गाव शोधा...">
+
+<div class="count">
+एकूण नागरिक: <b id="total">0</b>
+</div>
+
+<div id="message">नागरिकांची माहिती तपासत आहोत...</div>
+<div id="citizens"></div>
+</main>
+
+<script type="module">
+import {auth,db} from "./firebase-config.js";
+
+import {
+ onAuthStateChanged,signOut
+} from "https://www.gstatic.com/firebasejs/11.6.0/firebase-auth.js";
+
+import {
+ collection,getDocs,doc,getDoc
+} from "https://www.gstatic.com/firebasejs/11.6.0/firebase-firestore.js";
+
+const output=document.getElementById("citizens");
+const message=document.getElementById("message");
+const search=document.getElementById("search");
+let records=[];
+
+onAuthStateChanged(auth,async(user)=>{
+ if(!user){
+  location.replace("admin-login.html");
+  return;
+ }
+
+ try{
+  const admin=await getDoc(doc(db,"admins",user.uid));
+
+  if(!admin.exists() || admin.data().active!==true){
+   await signOut(auth);
+   location.replace("admin-login.html");
+   return;
+  }
+
+  await loadCitizens();
+
+ }catch(error){
+  message.textContent="माहिती मिळाली नाही. Firestore Rules तपासा.";
+ }
+});
+
+async function loadCitizens(){
+ try{
+  const snapshot=await getDocs(collection(db,"citizens"));
+  records=snapshot.docs.map(d=>({id:d.id,...d.data()}));
+  document.getElementById("total").textContent=records.length;
+  message.textContent=records.length ? "" : "अजून नागरिक नोंदणीकृत नाहीत.";
+  showRecords(records);
+ }catch(error){
+  message.textContent="नागरिकांची माहिती पाहण्यासाठी Firestore Rules मध्ये Admin read परवानगी आवश्यक आहे.";
+ }
+}
+
+function showRecords(data){
+ output.innerHTML="";
+
+ data.forEach(c=>{
+  const card=document.createElement("div");
+  card.className="card";
+
+  const heading=document.createElement("h3");
+  heading.textContent=c.name || "नाव उपलब्ध नाही";
+
+  const details=[
+   "मोबाईल: "+(c.mobile || "-"),
+   "गाव: "+(c.village || "-"),
+   "पत्ता: "+(c.address || "-"),
+   "Email: "+(c.email || "-")
+  ];
+
+  card.appendChild(heading);
+
+  details.forEach(line=>{
+   const p=document.createElement("p");
+   p.textContent=line;
+   card.appendChild(p);
+  });
+
+  const status=document.createElement("span");
+  status.className="status";
+  status.textContent="नोंदणी पूर्ण";
+  card.appendChild(status);
+
+  output.appendChild(card);
+ });
+}
+
+search.addEventListener("input",()=>{
+ const q=search.value.toLowerCase().trim();
+
+ showRecords(records.filter(c=>
+  [c.name,c.mobile,c.village,c.email]
+   .some(v=>String(v||"").toLowerCase().includes(q))
+ ));
+});
+</script>
+</body>
+</html>
