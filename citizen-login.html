@@ -1,0 +1,62 @@
+
+<!DOCTYPE html>
+<html lang="mr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>नागरिक Login - Digital Wani</title>
+<style>
+body{font-family:Arial;background:#eef4f8;margin:0;padding:20px}
+.box{max-width:420px;margin:40px auto;background:white;padding:25px;border-radius:15px;box-shadow:0 3px 15px #0002}
+h2{text-align:center;color:#075985}
+input{width:100%;padding:14px;margin:10px 0;box-sizing:border-box;border:1px solid #ccd5df;border-radius:8px}
+button{width:100%;padding:14px;background:#087eaa;color:white;border:0;border-radius:8px;font-size:16px}
+a{color:#087eaa}
+</style>
+</head>
+<body>
+<div class="box">
+<h2>👨‍👩‍👧 नागरिक Login</h2>
+<form id="loginForm">
+<input id="email" type="email" placeholder="नोंदणी केलेला ई-मेल" required>
+<input id="password" type="password" placeholder="Password" required>
+<button type="submit">Login करा</button>
+</form>
+<p style="text-align:center"><a href="#" id="forgot">Password विसरलात?</a></p>
+<p style="text-align:center">नवीन नागरिक? <a href="citizen-register.html">नोंदणी करा</a></p>
+<p style="text-align:center"><a href="index.html">मुख्य पेज</a></p>
+<p id="message"></p>
+</div>
+<script type="module">
+import {auth} from "./firebase-config.js";
+import {signInWithEmailAndPassword,sendPasswordResetEmail}
+from "https://www.gstatic.com/firebasejs/11.6.0/firebase-auth.js";
+
+const msg=document.getElementById("message");
+
+document.getElementById("loginForm").addEventListener("submit",async(e)=>{
+e.preventDefault();
+const email=document.getElementById("email").value.trim();
+const password=document.getElementById("password").value;
+try{
+await signInWithEmailAndPassword(auth,email,password);
+msg.textContent="Login यशस्वी! नागरिक खाते सुरू झाले.";
+}catch(error){
+msg.textContent="Login झाले नाही. ई-मेल आणि Password तपासा.";
+}
+});
+
+document.getElementById("forgot").addEventListener("click",async(e)=>{
+e.preventDefault();
+const email=document.getElementById("email").value.trim();
+if(!email){msg.textContent="आधी ई-मेल टाका.";return;}
+try{
+await sendPasswordResetEmail(auth,email);
+msg.textContent="Password Reset लिंक ई-मेलवर पाठवली आहे.";
+}catch(error){
+msg.textContent="Reset लिंक पाठवता आली नाही. ई-मेल तपासा.";
+}
+});
+</script>
+</body>
+</html>
