@@ -1,0 +1,51 @@
+<!DOCTYPE html>
+<html lang="mr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Digital Wani</title>
+<style>
+body{margin:0;font-family:Arial;background:#eef6ff;color:#123}
+header{background:#075985;color:white;text-align:center;padding:25px}
+h1{margin:0;font-size:30px}
+.tag{margin-top:10px}
+.container{padding:15px;max-width:900px;margin:auto}
+.card{background:white;padding:20px;margin:12px 0;border-radius:14px;box-shadow:0 2px 8px #ccc}
+button{background:#0284c7;color:white;border:0;padding:12px 18px;border-radius:8px}
+</style>
+</head>
+<body>
+
+<header>
+<h1>Digital Wani</h1>
+<div class="tag">आपला तालुका • आपली माणसं • आपला व्यवसाय</div>
+</header>
+
+<div class="container">
+
+<div class="card">
+<h2>नागरिक नोंदणी</h2>
+<p>वणी तालुक्यातील नागरिकांसाठी डिजिटल सुविधा.</p>
+<button>नोंदणी</button>
+</div>
+
+<div class="card">
+<h2>दुकानदार लॉगिन</h2>
+<p>बिलिंग, हिशोब आणि व्यवसाय व्यवस्थापन.</p>
+<button>लॉगिन</button>
+</div>
+
+<div class="card">
+<h2>शेतकरी लॉगिन</h2>
+<p>शेती खर्च, विक्री बिल आणि हिशोब.</p>
+<button>लॉगिन</button>
+</div>
+
+<div class="card">
+<h2>Admin Login</h2>
+<button>Admin</button>
+</div>
+
+</div>
+</body>
+</html>
