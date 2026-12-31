@@ -1,3 +1,4 @@
+
 <!DOCTYPE html>
 <html lang="mr">
 <head>
@@ -5,47 +6,107 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Digital Wani</title>
 <style>
-body{margin:0;font-family:Arial;background:#eef6ff;color:#123}
-header{background:#075985;color:white;text-align:center;padding:25px}
-h1{margin:0;font-size:30px}
-.tag{margin-top:10px}
-.container{padding:15px;max-width:900px;margin:auto}
-.card{background:white;padding:20px;margin:12px 0;border-radius:14px;box-shadow:0 2px 8px #ccc}
-button{background:#0284c7;color:white;border:0;padding:12px 18px;border-radius:8px}
+*{box-sizing:border-box}
+body{margin:0;font-family:Arial,sans-serif;background:#eef4f8;color:#183047}
+header{background:linear-gradient(120deg,#075985,#087e8b);color:white;text-align:center;padding:30px 15px}
+header h1{font-size:32px;margin:0 0 10px}
+header p{margin:5px}
+.container{max-width:1000px;margin:auto;padding:18px}
+h2{text-align:center;color:#075985}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:15px}
+.card{background:white;border-radius:14px;padding:20px;box-shadow:0 3px 12px #0001;text-align:center}
+.card .emoji{font-size:38px}
+.card h3{margin:10px 0;color:#075985}
+.fee{font-weight:bold;color:#087e4b;font-size:18px}
+button{background:#087eaa;color:white;border:0;padding:12px 18px;border-radius:8px;cursor:pointer}
+button:hover{background:#075985}
+.notice{background:#fff;padding:18px;border-radius:12px;margin-top:20px}
+footer{text-align:center;background:#075985;color:white;padding:20px;margin-top:25px}
 </style>
 </head>
 <body>
 
 <header>
-<h1>Digital Wani</h1>
-<div class="tag">आपला तालुका • आपली माणसं • आपला व्यवसाय</div>
+<h1>🌐 Digital Wani</h1>
+<p>आपला तालुका • आपली माणसं • आपला व्यवसाय</p>
+<p>वणी तालुक्याचे डिजिटल व्यासपीठ</p>
 </header>
 
 <div class="container">
 
+<h2>आपला विभाग निवडा</h2>
+
+<div class="grid">
+
 <div class="card">
-<h2>नागरिक नोंदणी</h2>
-<p>वणी तालुक्यातील नागरिकांसाठी डिजिटल सुविधा.</p>
-<button>नोंदणी</button>
+<div class="emoji">👨‍💼</div>
+<h3>Admin Login</h3>
+<p>संपूर्ण ॲप व्यवस्थापन</p>
+<button onclick="alert('Admin Login लवकरच सुरू होईल')">Admin Login</button>
+<p class="fee">मोफत</p>
 </div>
 
 <div class="card">
-<h2>दुकानदार लॉगिन</h2>
-<p>बिलिंग, हिशोब आणि व्यवसाय व्यवस्थापन.</p>
-<button>लॉगिन</button>
+<div class="emoji">🏪</div>
+<h3>दुकानदार</h3>
+<p>बिलिंग, स्टॉक आणि हिशोब</p>
+<p class="fee">₹149 / महिना</p>
+<button onclick="alert('दुकानदार नोंदणी लवकरच सुरू होईल')">नोंदणी / Login</button>
 </div>
 
 <div class="card">
-<h2>शेतकरी लॉगिन</h2>
-<p>शेती खर्च, विक्री बिल आणि हिशोब.</p>
-<button>लॉगिन</button>
+<div class="emoji">🌾</div>
+<h3>शेतकरी</h3>
+<p>शेती खर्च, विक्री बिल आणि हिशोब</p>
+<p class="fee">₹149 / 6 महिने</p>
+<button onclick="alert('शेतकरी नोंदणी लवकरच सुरू होईल')">नोंदणी / Login</button>
 </div>
 
 <div class="card">
-<h2>Admin Login</h2>
-<button>Admin</button>
+<div class="emoji">🏢</div>
+<h3>व्यावसायिक</h3>
+<p>व्यवसायाची माहिती आणि ग्राहक संपर्क</p>
+<p class="fee">₹149 / 3 महिने</p>
+<button onclick="alert('व्यावसायिक नोंदणी लवकरच सुरू होईल')">नोंदणी / Login</button>
+</div>
+
+<div class="card">
+<div class="emoji">👷</div>
+<h3>मजूर</h3>
+<p>काम शोधणे आणि कामाची माहिती</p>
+<p class="fee">₹149 / 3 महिने</p>
+<button onclick="alert('मजूर नोंदणी लवकरच सुरू होईल')">नोंदणी / Login</button>
+</div>
+
+<div class="card">
+<div class="emoji">👨‍👩‍👧</div>
+<h3>नागरिक</h3>
+<p>नागरिक नोंदणी आणि गावातील माहिती</p>
+<p class="fee">मूलभूत सुविधा मोफत</p>
+<p>अतिरिक्त सुविधा ₹49 / वर्ष</p>
+<button onclick="alert('नागरिक नोंदणी लवकरच सुरू होईल')">नागरिक नोंदणी</button>
 </div>
 
 </div>
+
+<div class="notice">
+<h3>📢 Digital Wani सुविधा</h3>
+<ul>
+<li>गावनिहाय नागरिक माहिती</li>
+<li>व्यवसाय आणि दुकानदार माहिती</li>
+<li>शेतकरी नोंदणी आणि शेती हिशोब</li>
+<li>मजूर आणि कामाची माहिती</li>
+<li>बिलिंग आणि आर्थिक अहवाल</li>
+<li>गावातील महत्त्वाच्या सूचना</li>
+</ul>
+</div>
+
+</div>
+
+<footer>
+<strong>Digital Wani</strong>
+<p>आपला तालुका • आपली माणसं • आपला व्यवसाय</p>
+</footer>
+
 </body>
 </html>
