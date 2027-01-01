@@ -1,0 +1,374 @@
+
+<!DOCTYPE html>
+<html lang="mr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#075985">
+<title>दुकान अहवाल | Digital Wani</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;font-family:Arial,sans-serif;background:#f1f5f9;color:#172554}
+header{background:linear-gradient(135deg,#075985,#0284c7);color:white;padding:20px}
+header h2{margin:0}
+.container{max-width:950px;margin:auto;padding:15px}
+.card{background:white;padding:17px;border-radius:14px;margin:14px 0;box-shadow:0 3px 12px #0001}
+.stats{display:grid;grid-template-columns:repeat(2,1fr);gap:10px}
+.stat{background:#eff6ff;padding:14px;border-radius:10px}
+.stat span{font-size:13px;color:#475569}
+.stat strong{display:block;font-size:21px;margin-top:7px}
+input,select{width:100%;padding:12px;border:1px solid #cbd5e1;border-radius:8px;margin:6px 0 12px;font-size:15px}
+label{font-weight:bold;font-size:14px}
+button,.linkbtn{border:0;border-radius:8px;padding:11px 15px;font-weight:bold;cursor:pointer;text-decoration:none;display:inline-block;margin:3px}
+.primary{background:#075985;color:white}
+.grey{background:#e2e8f0;color:#172554}
+.green{background:#15803d;color:white}
+.row{display:flex;justify-content:space-between;gap:10px;padding:9px 0;border-bottom:1px solid #e2e8f0}
+table{width:100%;border-collapse:collapse;font-size:14px}
+th,td{padding:10px;border-bottom:1px solid #e2e8f0;text-align:left}
+th{background:#eff6ff}
+.tablewrap{overflow-x:auto}
+#status{background:#e0f2fe;padding:12px;border-radius:9px}
+.note{font-size:13px;color:#64748b;line-height:1.6}
+@media(max-width:500px){.stats{grid-template-columns:1fr 1fr}.stat strong{font-size:18px}}
+@media print{header,.no-print{display:none!important}.container{padding:0}.card{box-shadow:none}}
+</style>
+</head>
+<body>
+
+<header>
+<h2>📊 Digital Wani</h2>
+<p>दुकान विक्री व खर्च अहवाल</p>
+</header>
+
+<div class="container">
+
+<div class="card no-print">
+<h3>📅 अहवालासाठी तारीख निवडा</h3>
+
+<label>पासून तारीख</label>
+<input type="date" id="fromDate">
+
+<label>पर्यंत तारीख</label>
+<input type="date" id="toDate">
+
+<button class="primary" id="showBtn">अहवाल दाखवा</button>
+<button class="grey" id="monthBtn">या महिन्याचा अहवाल</button>
+<button class="grey" id="allBtn">सर्व अहवाल</button>
+</div>
+
+<div class="card">
+<h3>💰 विक्री व आर्थिक सारांश</h3>
+<div class="stats">
+<div class="stat">
+<span>एकूण विक्री</span>
+<strong id="sales">₹0.00</strong>
+</div>
+<div class="stat">
+<span>जमा रक्कम</span>
+<strong id="received">₹0.00</strong>
+</div>
+<div class="stat">
+<span>बाकी / उधारी</span>
+<strong id="balance">₹0.00</strong>
+</div>
+<div class="stat">
+<span>एकूण खर्च</span>
+<strong id="expenses">₹0.00</strong>
+</div>
+<div class="stat">
+<span>विक्री - खर्च</span>
+<strong id="difference">₹0.00</strong>
+</div>
+<div class="stat">
+<span>एकूण बिल संख्या</span>
+<strong id="billCount">0</strong>
+</div>
+</div>
+<p class="note">
+टीप: विक्री − खर्च ही प्राथमिक शिल्लक आहे. मालाची खरेदी किंमत, कर आणि इतर खर्च पूर्णपणे समाविष्ट नसल्यास ही प्रत्यक्ष निव्वळ नफ्याची रक्कम मानू नये.
+</p>
+</div>
+
+<div class="card">
+<h3>📦 विक्री अहवाल</h3>
+<div class="tablewrap">
+<table>
+<thead>
+<tr>
+<th>तारीख</th>
+<th>बिल क्रमांक</th>
+<th>ग्राहक</th>
+<th>एकूण</th>
+<th>जमा</th>
+<th>बाकी</th>
+</tr>
+</thead>
+<tbody id="billRows">
+<tr><td colspan="6">माहिती लोड होत आहे...</td></tr>
+</tbody>
+</table>
+</div>
+</div>
+
+<div class="card">
+<h3>💸 खर्च अहवाल</h3>
+<div class="tablewrap">
+<table>
+<thead>
+<tr>
+<th>तारीख</th>
+<th>खर्च प्रकार</th>
+<th>तपशील</th>
+<th>पेमेंट</th>
+<th>रक्कम</th>
+</tr>
+</thead>
+<tbody id="expenseRows">
+<tr><td colspan="5">माहिती लोड होत आहे...</td></tr>
+</tbody>
+</table>
+</div>
+</div>
+
+<div class="card">
+<h3>📈 पेमेंट पद्धतीनुसार जमा रक्कम</h3>
+<div class="row"><span>Cash</span><strong id="cashTotal">₹0.00</strong></div>
+<div class="row"><span>UPI</span><strong id="upiTotal">₹0.00</strong></div>
+<div class="row"><span>Bank</span><strong id="bankTotal">₹0.00</strong></div>
+</div>
+
+<div class="card no-print">
+<button class="green" id="printBtn">🖨️ अहवाल प्रिंट करा</button>
+</div>
+
+<div class="no-print">
+<a href="shopkeeper-dashboard.html" class="linkbtn grey">← Dashboard</a>
+</div>
+
+<div id="status">माहिती लोड होत आहे...</div>
+
+</div>
+
+<script type="module">
+import {auth,db} from "./firebase-config.js";
+
+import {
+ onAuthStateChanged
+} from "https://www.gstatic.com/firebasejs/11.6.0/firebase-auth.js";
+
+import {
+ collection,query,where,getDocs,doc,getDoc
+} from "https://www.gstatic.com/firebasejs/11.6.0/firebase-firestore.js";
+
+const $=id=>document.getElementById(id);
+
+let currentUser=null;
+let bills=[];
+let expenses=[];
+let filteredBills=[];
+let filteredExpenses=[];
+
+const today=new Date();
+
+function dateString(d){
+ return d.getFullYear()+"-"+
+ String(d.getMonth()+1).padStart(2,"0")+"-"+
+ String(d.getDate()).padStart(2,"0");
+}
+
+function money(v){
+ return "₹"+Number(v||0).toFixed(2);
+}
+
+function safeText(v){
+ return String(v??"");
+}
+
+function setThisMonth(){
+ const first=new Date(today.getFullYear(),today.getMonth(),1);
+ $("fromDate").value=dateString(first);
+ $("toDate").value=dateString(today);
+}
+
+function setDefaultDates(){
+ setThisMonth();
+}
+
+function isInRange(date){
+ const from=$("fromDate").value;
+ const to=$("toDate").value;
+
+ if(from&&to&&from>to)return false;
+ if(from&&date<from)return false;
+ if(to&&date>to)return false;
+ return true;
+}
+
+function addCell(row,value){
+ const td=document.createElement("td");
+ td.textContent=safeText(value);
+ row.appendChild(td);
+}
+
+function showReport(){
+ const from=$("fromDate").value;
+ const to=$("toDate").value;
+
+ if(from&&to&&from>to){
+  alert("पासून तारीख ही पर्यंत तारखेपेक्षा मोठी असू शकत नाही.");
+  return;
+ }
+
+ filteredBills=bills.filter(b=>isInRange(b.date||""));
+ filteredExpenses=expenses.filter(e=>isInRange(e.date||""));
+
+ const sales=filteredBills.reduce((s,b)=>s+Number(b.total||0),0);
+ const received=filteredBills.reduce((s,b)=>s+Number(b.received||0),0);
+ const balance=filteredBills.reduce((s,b)=>s+Number(b.balance||0),0);
+ const expenseTotal=filteredExpenses.reduce((s,e)=>s+Number(e.amount||0),0);
+
+ $("sales").textContent=money(sales);
+ $("received").textContent=money(received);
+ $("balance").textContent=money(balance);
+ $("expenses").textContent=money(expenseTotal);
+ $("difference").textContent=money(sales-expenseTotal);
+ $("billCount").textContent=filteredBills.length;
+
+ const methods={Cash:0,UPI:0,Bank:0};
+
+ filteredBills.forEach(b=>{
+  const method=b.paymentMethod;
+  if(Object.prototype.hasOwnProperty.call(methods,method)){
+   methods[method]+=Number(b.received||0);
+  }
+ });
+
+ $("cashTotal").textContent=money(methods.Cash);
+ $("upiTotal").textContent=money(methods.UPI);
+ $("bankTotal").textContent=money(methods.Bank);
+
+ $("billRows").replaceChildren();
+
+ if(!filteredBills.length){
+  const tr=document.createElement("tr");
+  addCell(tr,"या कालावधीत बिल नाही.");
+  tr.firstChild.colSpan=6;
+  $("billRows").appendChild(tr);
+ }else{
+  [...filteredBills].sort((a,b)=>(b.date||"").localeCompare(a.date||""))
+  .forEach(b=>{
+   const tr=document.createElement("tr");
+   addCell(tr,b.date);
+   addCell(tr,b.billNo);
+   addCell(tr,b.customerName);
+   addCell(tr,money(b.total));
+   addCell(tr,money(b.received));
+   addCell(tr,money(b.balance));
+   $("billRows").appendChild(tr);
+  });
+ }
+
+ $("expenseRows").replaceChildren();
+
+ if(!filteredExpenses.length){
+  const tr=document.createElement("tr");
+  addCell(tr,"या कालावधीत खर्च नाही.");
+  tr.firstChild.colSpan=5;
+  $("expenseRows").appendChild(tr);
+ }else{
+  [...filteredExpenses].sort((a,b)=>(b.date||"").localeCompare(a.date||""))
+  .forEach(e=>{
+   const tr=document.createElement("tr");
+   addCell(tr,e.date);
+   addCell(tr,e.category);
+   addCell(tr,e.details||"-");
+   addCell(tr,e.method);
+   addCell(tr,money(e.amount));
+   $("expenseRows").appendChild(tr);
+  });
+ }
+
+ $("status").textContent=
+ "अहवाल तयार. बिल: "+filteredBills.length+
+ " | खर्च नोंदी: "+filteredExpenses.length;
+}
+
+async function loadData(){
+ try{
+  const billQuery=query(
+   collection(db,"shopkeeperBills"),
+   where("shopkeeperId","==",currentUser.uid)
+  );
+
+  const expenseQuery=query(
+   collection(db,"shopkeeperExpenses"),
+   where("shopkeeperId","==",currentUser.uid)
+  );
+
+  const [billSnap,expenseSnap]=await Promise.all([
+   getDocs(billQuery),
+   getDocs(expenseQuery)
+  ]);
+
+  bills=billSnap.docs.map(d=>({id:d.id,...d.data()}));
+  expenses=expenseSnap.docs.map(d=>({id:d.id,...d.data()}));
+
+  showReport();
+
+ }catch(error){
+  console.error(error);
+  $("status").textContent=
+   "अहवाल लोड झाला नाही. Firestore Rules किंवा नेटवर्क तपासा.";
+ }
+}
+
+$("showBtn").addEventListener("click",showReport);
+
+$("monthBtn").addEventListener("click",()=>{
+ setThisMonth();
+ showReport();
+});
+
+$("allBtn").addEventListener("click",()=>{
+ $("fromDate").value="";
+ $("toDate").value="";
+ showReport();
+});
+
+$("printBtn").addEventListener("click",()=>window.print());
+
+onAuthStateChanged(auth,async user=>{
+ if(!user){
+  location.replace("shopkeeper-login.html");
+  return;
+ }
+
+ currentUser=user;
+
+ try{
+  const profile=await getDoc(doc(db,"shopkeepers",user.uid));
+
+  if(!profile.exists()){
+   $("status").textContent="दुकानदाराची माहिती सापडली नाही.";
+   return;
+  }
+
+  const data=profile.data();
+
+  if(data.approval!=="approved"||data.membership!=="active"){
+   $("status").textContent="Admin मंजुरी आणि सक्रिय सदस्यत्व आवश्यक आहे.";
+   return;
+  }
+
+  setDefaultDates();
+  await loadData();
+
+ }catch(error){
+  console.error(error);
+  $("status").textContent="माहिती मिळवताना अडचण आली.";
+ }
+});
+</script>
+</body>
+</html>
