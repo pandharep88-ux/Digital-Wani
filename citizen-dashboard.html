@@ -4,103 +4,57 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Digital Wani - Citizen Dashboard</title>
+<title>Citizen Dashboard | Digital Wani</title>
 <style>
 *{box-sizing:border-box}
-body{margin:0;background:#f1f5f9;font-family:Arial,sans-serif;color:#172033}
-.header{background:linear-gradient(135deg,#123c70,#087e8b);color:white;padding:25px 18px;border-radius:0 0 22px 22px}
-.header h2{margin:0 0 8px}
-.container{max-width:850px;margin:auto;padding:18px}
-.profile{background:white;padding:18px;border-radius:14px;margin-top:18px;box-shadow:0 3px 12px #0001}
-.profile h3{margin-top:0}
-.info{display:grid;grid-template-columns:1fr 1fr;gap:12px}
-.info div{background:#f8fafc;padding:12px;border-radius:9px;overflow-wrap:anywhere}
-.small{font-size:13px;color:#64748b}
-.value{font-weight:bold;margin-top:5px}
-.grid{display:grid;grid-template-columns:repeat(2,1fr);gap:14px;margin-top:18px}
-.menu{background:white;border-radius:14px;padding:20px 12px;text-align:center;box-shadow:0 3px 12px #0001;cursor:pointer;text-decoration:none;color:#172033}
-.menu .emoji{font-size:30px}
-.menu h3{font-size:16px;margin:10px 0 5px}
-.menu p{font-size:12px;color:#64748b;margin:0}
-.logout{width:100%;padding:14px;border:0;border-radius:9px;background:#b42318;color:white;font-size:16px;font-weight:bold;margin:22px 0;cursor:pointer}
-.notice{background:#fff7df;color:#785600;padding:13px;border-radius:10px;margin-top:16px;font-size:14px;line-height:1.6}
-@media(max-width:420px){.info{grid-template-columns:1fr}.grid{gap:10px}.menu{padding:16px 8px}}
+body{margin:0;font-family:Arial,sans-serif;background:#f1f5f9;color:#172554}
+header{background:linear-gradient(135deg,#1e3a8a,#2563eb);color:white;padding:25px;text-align:center}
+main{max-width:900px;margin:auto;padding:16px}
+.card{background:white;padding:20px;border-radius:18px;box-shadow:0 4px 12px #0001;margin-bottom:16px}
+.grid{display:grid;grid-template-columns:repeat(2,1fr);gap:14px}
+a,button{font-family:inherit}
+.tile{display:block;background:white;color:#1e40af;text-decoration:none;padding:24px 12px;border-radius:16px;text-align:center;box-shadow:0 4px 12px #0001;font-size:17px;font-weight:bold}
+.tile span{display:block;font-size:34px;margin-bottom:10px}
+button{border:0;border-radius:10px;padding:12px 20px;cursor:pointer;font-size:16px}
+.logout{background:#dc2626;color:white;width:100%;margin-top:20px}
+p{overflow-wrap:anywhere}
+@media(max-width:380px){.grid{grid-template-columns:1fr}}
 </style>
 </head>
 <body>
+<header>
+<h1>Digital Wani</h1>
+<div>आपला तालुका • आपली माणसं • आपला व्यवसाय</div>
+</header>
 
-<div class="header">
-<h2>🌐 Digital Wani</h2>
-<h3>नागरिक डॅशबोर्ड</h3>
-<p>आपला तालुका • आपली माणसं • आपला व्यवसाय</p>
-<p id="welcome">माहिती लोड होत आहे...</p>
+<main>
+<div class="card">
+<h2>👤 नागरिक डॅशबोर्ड</h2>
+<p id="name">माहिती लोड होत आहे...</p>
+<p id="mobile"></p>
+<p id="village"></p>
+<p id="membership"></p>
 </div>
-
-<div class="container">
-
-<div class="profile">
-<h3>👤 माझी माहिती</h3>
-<div class="info">
-<div>
-<div class="small">नाव</div>
-<div class="value" id="name">-</div>
-</div>
-<div>
-<div class="small">मोबाईल</div>
-<div class="value" id="mobile">-</div>
-</div>
-<div>
-<div class="small">गाव</div>
-<div class="value" id="village">-</div>
-</div>
-<div>
-<div class="small">सभासदत्व</div>
-<div class="value" id="membership">-</div>
-</div>
-</div>
-</div>
-
-<h3>📌 नागरिक सेवा</h3>
 
 <div class="grid">
-
-<a class="menu" href="citizen-complaint.html">
-<div class="emoji">📝</div>
-<h3>तक्रार नोंदणी</h3>
-<p>नवीन तक्रार दाखल करा</p>
+<a class="tile" href="citizen-complaint.html">
+<span>📝</span>नवीन तक्रार
 </a>
 
-<a class="menu" href="citizen-my-complaints.html">
-<div class="emoji">📋</div>
-<h3>माझ्या तक्रारी</h3>
-<p>तक्रारीची स्थिती पाहा</p>
+<a class="tile" href="citizen-my-complaints.html">
+<span>📋</span>माझ्या तक्रारी
 </a>
 
-<a class="menu" href="citizen-register.html">
-<div class="emoji">👤</div>
-<h3>नागरिक नोंदणी</h3>
-<p>नोंदणी पेज</p>
+<a class="tile" href="citizen-notifications.html">
+<span>🔔</span>नवीन सूचना
 </a>
-
-<div class="menu" onclick="alert('सूचना सुविधा पुढील टप्प्यात सुरू केली जाईल.')">
-<div class="emoji">📢</div>
-<h3>सूचना</h3>
-<p>तालुक्यातील महत्त्वाच्या सूचना</p>
 </div>
 
-</div>
-
-<div class="notice">
-<strong>ℹ️ सूचना:</strong><br>
-आपली माहिती योग्य असल्याची खात्री करा. तक्रारीची स्थिती पाहण्यासाठी माझ्या तक्रारी या पर्यायाचा वापर करा.
-</div>
-
-<button class="logout" id="logoutBtn">🚪 Logout</button>
-
-</div>
+<button class="logout" id="logout">🚪 Logout</button>
+</main>
 
 <script type="module">
-import { auth, db } from "./firebase-config.js";
+import {auth,db} from "./firebase-config.js";
 
 import {
   onAuthStateChanged,
@@ -108,58 +62,50 @@ import {
 } from "https://www.gstatic.com/firebasejs/11.6.0/firebase-auth.js";
 
 import {
-  doc, getDoc
+  doc,getDoc
 } from "https://www.gstatic.com/firebasejs/11.6.0/firebase-firestore.js";
 
-const welcome = document.getElementById("welcome");
+const el=id=>document.getElementById(id);
 
-onAuthStateChanged(auth, async (user) => {
-  if (!user) {
+onAuthStateChanged(auth,async user=>{
+  if(!user){
     location.replace("citizen-login.html");
     return;
   }
 
-  try {
-    const snap = await getDoc(doc(db, "citizens", user.uid));
+  try{
+    const snap=await getDoc(doc(db,"citizens",user.uid));
 
-    if (!snap.exists()) {
-      welcome.textContent = "नागरिक माहिती उपलब्ध नाही.";
+    if(!snap.exists()){
+      el("name").textContent="नागरिक नोंदणी आढळली नाही.";
       return;
     }
 
-    const data = snap.data();
+    const d=snap.data();
 
-    document.getElementById("name").textContent = data.name || "-";
-    document.getElementById("mobile").textContent = data.mobile || "-";
-    document.getElementById("village").textContent = data.village || "-";
+    el("name").textContent="नाव: "+(d.name||"-");
+    el("mobile").textContent="मोबाईल: "+(d.mobile||"-");
+    el("village").textContent="गाव: "+(d.village||"-");
 
-    const membership = {
-      basic: "Basic (मोफत)",
-      active: "Active",
-      expired: "Expired"
+    const status={
+      basic:"Basic – मोफत",
+      active:"सक्रिय",
+      expired:"मुदत संपली"
     };
 
-    document.getElementById("membership").textContent =
-      membership[data.membership] || data.membership || "-";
+    el("membership").textContent=
+      "सदस्यत्व: "+(status[d.membership]||"Basic – मोफत");
 
-    welcome.textContent = "नमस्कार, " + (data.name || "नागरिक") + "!";
-  } catch (error) {
-    welcome.textContent = "माहिती मिळवण्यात अडचण आली.";
+  }catch(error){
+    el("name").textContent="माहिती लोड झाली नाही.";
     console.error(error);
   }
 });
 
-document.getElementById("logoutBtn").addEventListener("click", async () => {
-  if (!confirm("तुम्हाला Logout करायचे आहे का?")) return;
-
-  try {
-    await signOut(auth);
-    location.replace("citizen-login.html");
-  } catch (error) {
-    alert("Logout झाले नाही: " + error.message);
-  }
-});
+el("logout").onclick=async()=>{
+  await signOut(auth);
+  location.replace("citizen-login.html");
+};
 </script>
-
 </body>
 </html>
