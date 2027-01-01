@@ -1,0 +1,150 @@
+
+<!DOCTYPE html>
+<html lang="mr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>मजूर नोंदणी | Digital Wani</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;font-family:Arial,sans-serif;background:#f0fdf4;color:#17452b}
+header{background:#15803d;color:white;text-align:center;padding:22px}
+main{max-width:600px;margin:auto;padding:16px}
+form{background:white;padding:22px;border-radius:16px;box-shadow:0 4px 18px #0002}
+h2{text-align:center;color:#15803d}
+label{display:block;font-weight:bold;margin:14px 0 6px}
+input,select,textarea,button{font:inherit;width:100%;padding:12px;border-radius:8px}
+input,select,textarea{border:1px solid #aaa}
+button{background:#15803d;color:white;border:0;margin-top:16px;cursor:pointer}
+button:disabled{opacity:.6}
+.fee{background:#dcfce7;padding:14px;text-align:center;border-radius:10px}
+#message{margin-top:14px;text-align:center}
+</style>
+</head>
+<body>
+<header>
+<h1>👷 Digital Wani</h1>
+<p>आपला तालुका • आपली माणसं • आपला व्यवसाय</p>
+</header>
+
+<main>
+<form id="workerForm">
+<h2>मजूर नोंदणी</h2>
+
+<div class="fee">नियोजित सदस्यत्व फी ₹149 / 3 महिने</div>
+
+<label for="name">पूर्ण नाव</label>
+<input id="name" required>
+
+<label for="mobile">मोबाईल नंबर</label>
+<input id="mobile" type="tel" pattern="[0-9]{10}" maxlength="10" required>
+
+<label for="workType">कामाचा प्रकार</label>
+<select id="workType" required>
+<option value="">काम निवडा</option>
+<option>शेतमजूर</option>
+<option>बांधकाम मजूर</option>
+<option>सेंट्रिंग कामगार</option>
+<option>गवंडी</option>
+<option>पेंटर</option>
+<option>लोडिंग व अनलोडिंग</option>
+<option>सफाई कामगार</option>
+<option>हॉटेल कामगार</option>
+<option>कारखाना कामगार</option>
+<option>घरकाम</option>
+<option>इतर</option>
+</select>
+
+<label for="experience">अनुभव (वर्षे)</label>
+<input id="experience" type="number" min="0" step="1" required>
+
+<label for="dailyWage">अपेक्षित रोजंदारी (₹)</label>
+<input id="dailyWage" type="number" min="0" required>
+
+<label for="village">गाव</label>
+<input id="village" required>
+
+<label for="taluka">तालुका</label>
+<input id="taluka" value="वणी" required>
+
+<label for="district">जिल्हा</label>
+<input id="district" value="यवतमाळ" required>
+
+<label for="address">पूर्ण पत्ता</label>
+<textarea id="address" rows="3" required></textarea>
+
+<label for="email">ई-मेल</label>
+<input id="email" type="email" autocomplete="email" required>
+
+<label for="password">पासवर्ड</label>
+<input id="password" type="password" minlength="6" autocomplete="new-password" required>
+
+<button type="submit" id="submitBtn">मजूर नोंदणी करा</button>
+<div id="message" role="status"></div>
+</form>
+</main>
+
+<script type="module">
+import {auth,db} from "./firebase-config.js";
+
+import {
+createUserWithEmailAndPassword,
+signOut
+} from "https://www.gstatic.com/firebasejs/11.6.0/firebase-auth.js";
+
+import {
+doc,setDoc,serverTimestamp
+} from "https://www.gstatic.com/firebasejs/11.6.0/firebase-firestore.js";
+
+const form=document.getElementById("workerForm");
+const btn=document.getElementById("submitBtn");
+const message=document.getElementById("message");
+const val=id=>document.getElementById(id).value.trim();
+
+form.addEventListener("submit",async e=>{
+e.preventDefault();
+btn.disabled=true;
+message.textContent="नोंदणी सुरू आहे...";
+
+let user=null;
+
+try{
+const result=await createUserWithEmailAndPassword(
+auth,val("email"),val("password")
+);
+user=result.user;
+
+await setDoc(doc(db,"workers",user.uid),{
+name:val("name"),
+mobile:val("mobile"),
+workType:val("workType"),
+experience:Number(val("experience")),
+dailyWage:Number(val("dailyWage")),
+village:val("village"),
+taluka:val("taluka"),
+district:val("district"),
+address:val("address"),
+email:user.email,
+role:"worker",
+approval:"pending",
+membership:"pending",
+plannedFee:149,
+durationMonths:3,
+createdAt:serverTimestamp()
+});
+
+message.textContent="नोंदणी यशस्वी झाली. Admin मंजुरी बाकी आहे.";
+
+form.querySelectorAll("input,select,textarea,button")
+.forEach(el=>el.disabled=true);
+
+await signOut(auth);
+
+}catch(error){
+message.textContent="नोंदणी पूर्ण झाली नाही: "+error.message;
+btn.disabled=false;
+}
+});
+</script>
+</body>
+</html>
