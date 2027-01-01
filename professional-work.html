@@ -1,0 +1,253 @@
+<!DOCTYPE html>
+<html lang="mr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#1e3a8a">
+<title>कामाची नोंद | Digital Wani</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;font-family:Arial,sans-serif;background:#eff6ff;color:#172554}
+header{background:linear-gradient(135deg,#1e3a8a,#2563eb);color:white;padding:22px;text-align:center}
+main{max-width:850px;margin:auto;padding:16px}
+.card{background:white;padding:20px;border-radius:14px;margin:15px 0;box-shadow:0 3px 12px #0001}
+h3{color:#1e40af}
+label{display:block;font-weight:bold;margin:13px 0 6px}
+input,textarea,select{width:100%;padding:12px;border:1px solid #cbd5e1;border-radius:8px;font-size:15px}
+textarea{min-height:85px;resize:vertical}
+button{border:0;background:#2563eb;color:white;padding:12px 18px;border-radius:8px;font-size:15px;cursor:pointer;margin-top:15px}
+button:disabled{opacity:.6}
+.job{border:1px solid #dbeafe;border-radius:10px;padding:15px;margin:12px 0}
+.job p{margin:7px 0;overflow-wrap:anywhere}
+.status{padding:10px;border-radius:8px;background:#dbeafe;color:#1e40af}
+#message{padding:10px;border-radius:8px;display:none;overflow-wrap:anywhere}
+.error{background:#fee2e2;color:#991b1b}
+.success{background:#dcfce7;color:#166534}
+footer{text-align:center;color:#64748b;padding:20px}
+</style>
+</head>
+<body>
+
+<header>
+<h2>💼 Digital Wani</h2>
+<p>कामाची नोंदणी व व्यवस्थापन</p>
+</header>
+
+<main>
+<div class="card">
+<h3>नवीन काम पोस्ट करा</h3>
+<p class="status">फक्त मंजूर व सक्रिय व्यावसायिक काम पोस्ट करू शकतात.</p>
+
+<form id="workForm">
+<label>कामाचे नाव *</label>
+<input id="title" required maxlength="100" placeholder="उदा. इलेक्ट्रिशियन काम">
+
+<label>कामाचे वर्णन *</label>
+<textarea id="description" required maxlength="1000" placeholder="कामाची संपूर्ण माहिती लिहा"></textarea>
+
+<label>कामाचा प्रकार *</label>
+<select id="workType" required>
+<option value="">निवडा</option>
+<option>इलेक्ट्रिकल</option>
+<option>प्लंबिंग</option>
+<option>वेल्डिंग</option>
+<option>बांधकाम</option>
+<option>मंडप सजावट</option>
+<option>वाहन चालक</option>
+<option>कृषी काम</option>
+<option>इतर</option>
+</select>
+
+<label>कामाचे गाव *</label>
+<input id="village" required maxlength="80" placeholder="गावाचे नाव">
+
+<label>कामाचे ठिकाण / पत्ता</label>
+<input id="location" maxlength="200" placeholder="ठिकाण किंवा पूर्ण पत्ता">
+
+<label>कामाचे दिवस *</label>
+<input id="days" type="number" min="1" max="365" step="1" required>
+
+<label>प्रति दिवस मजुरी (₹) *</label>
+<input id="wage" type="number" min="1" max="1000000" step="0.01" required>
+
+<label>आवश्यक मजुरांची संख्या *</label>
+<input id="workersNeeded" type="number" min="1" max="500" step="1" required>
+
+<label>काम सुरू होण्याची तारीख *</label>
+<input id="startDate" type="date" required>
+
+<button id="submitBtn" type="submit">काम पोस्ट करा</button>
+</form>
+<div id="message"></div>
+</div>
+
+<div class="card">
+<h3>मी पोस्ट केलेली कामे</h3>
+<div id="jobList">कामांची माहिती लोड होत आहे...</div>
+</div>
+
+<button onclick="location.href='professional-dashboard.html'">← डॅशबोर्डवर जा</button>
+</main>
+
+<footer>Digital Wani | आपला तालुका • आपली माणसं • आपला व्यवसाय</footer>
+
+<script type="module">
+import {auth,db} from "./firebase-config.js";
+import {onAuthStateChanged} from "https://www.gstatic.com/firebasejs/11.6.0/firebase-auth.js";
+import {
+doc,getDoc,collection,addDoc,getDocs,
+query,where,serverTimestamp
+} from "https://www.gstatic.com/firebasejs/11.6.0/firebase-firestore.js";
+
+const $=id=>document.getElementById(id);
+let currentUser=null;
+let profile=null;
+let busy=false;
+
+function showMessage(text,type="error"){
+$("message").textContent=text;
+$("message").className=type;
+$("message").style.display="block";
+}
+
+function safe(value){
+return String(value??"").replace(/[&<>"']/g,c=>({
+"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"
+})[c]);
+}
+
+function dateText(value){
+if(!value)return "—";
+const d=new Date(value+"T00:00:00");
+return isNaN(d.getTime())?"—":d.toLocaleDateString("en-IN");
+}
+
+async function loadJobs(){
+$("jobList").textContent="कामांची माहिती लोड होत आहे...";
+try{
+const q=query(
+collection(db,"jobs"),
+where("postedBy","==",currentUser.uid)
+);
+const snap=await getDocs(q);
+
+if(snap.empty){
+$("jobList").textContent="तुम्ही अजून कोणतेही काम पोस्ट केलेले नाही.";
+return;
+}
+
+const jobs=snap.docs.map(d=>({id:d.id,...d.data()}));
+jobs.sort((a,b)=>(b.createdAt?.seconds||0)-(a.createdAt?.seconds||0));
+
+$("jobList").innerHTML=jobs.map(j=>`
+<div class="job">
+<h3>${safe(j.title)}</h3>
+<p><b>कामाचा प्रकार:</b> ${safe(j.workType)}</p>
+<p><b>गाव:</b> ${safe(j.village)}</p>
+<p><b>ठिकाण:</b> ${safe(j.location||"—")}</p>
+<p><b>कामाचे दिवस:</b> ${safe(j.days)}</p>
+<p><b>दररोज मजुरी:</b> ₹${safe(j.wage)}</p>
+<p><b>आवश्यक मजूर:</b> ${safe(j.workersNeeded)}</p>
+<p><b>सुरुवात:</b> ${dateText(j.startDate)}</p>
+<p><b>वर्णन:</b> ${safe(j.description)}</p>
+<p class="status">स्थिती: ${safe(j.status||"open")==="open"?"चालू":safe(j.status)}</p>
+</div>
+`).join("");
+}catch(e){
+$("jobList").textContent="कामांची यादी लोड झाली नाही. Firestore Rules जोडणे आवश्यक असू शकते.";
+}
+}
+
+onAuthStateChanged(auth,async user=>{
+if(!user){
+location.href="professional-login.html";
+return;
+}
+currentUser=user;
+
+try{
+const snap=await getDoc(doc(db,"professionals",user.uid));
+if(!snap.exists()||snap.data().role!=="professional"){
+$("jobList").textContent="व्यावसायिक खाते सापडले नाही.";
+$("submitBtn").disabled=true;
+return;
+}
+profile=snap.data();
+
+if(profile.approval!=="approved"||profile.membership!=="active"){
+$("jobList").textContent="काम पोस्ट करण्यासाठी Admin मंजुरी आणि सक्रिय सदस्यत्व आवश्यक आहे.";
+$("submitBtn").disabled=true;
+return;
+}
+
+await loadJobs();
+}catch(e){
+$("jobList").textContent="खाते तपासता आले नाही.";
+$("submitBtn").disabled=true;
+}
+});
+
+$("workForm").addEventListener("submit",async e=>{
+e.preventDefault();
+if(busy||!currentUser||!profile)return;
+
+if(profile.approval!=="approved"||profile.membership!=="active"){
+showMessage("तुमचे खाते मंजूर व सक्रिय असणे आवश्यक आहे.");
+return;
+}
+
+const days=Number($("days").value);
+const wage=Number($("wage").value);
+const workersNeeded=Number($("workersNeeded").value);
+const startDate=$("startDate").value;
+
+if(!Number.isInteger(days)||days<1||days>365||
+!Number.isFinite(wage)||wage<=0||
+!Number.isInteger(workersNeeded)||workersNeeded<1||
+!startDate){
+showMessage("कृपया सर्व माहिती योग्य भरा.");
+return;
+}
+
+if(startDate<new Date().toLocaleDateString("en-CA")){
+showMessage("काम सुरू होण्याची तारीख आजची किंवा पुढील असावी.");
+return;
+}
+
+busy=true;
+$("submitBtn").disabled=true;
+$("submitBtn").textContent="पोस्ट करत आहे...";
+
+try{
+await addDoc(collection(db,"jobs"),{
+postedBy:currentUser.uid,
+businessName:profile.businessName||"",
+profession:profile.profession||"",
+title:$("title").value.trim(),
+description:$("description").value.trim(),
+workType:$("workType").value,
+village:$("village").value.trim(),
+location:$("location").value.trim(),
+days,
+wage,
+workersNeeded,
+startDate,
+status:"open",
+createdAt:serverTimestamp()
+});
+
+$("workForm").reset();
+showMessage("कामाची नोंद यशस्वी झाली.","success");
+await loadJobs();
+
+}catch(e){
+showMessage("काम पोस्ट झाले नाही. Firestore Rules तपासणे आवश्यक आहे.");
+}finally{
+busy=false;
+$("submitBtn").disabled=false;
+$("submitBtn").textContent="काम पोस्ट करा";
+}
+});
+</script>
+</body>
+</html>
