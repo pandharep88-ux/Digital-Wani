@@ -1,0 +1,257 @@
+
+<!DOCTYPE html>
+<html lang="mr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="theme-color" content="#075985">
+<title>Shopkeeper Dashboard | Digital Wani</title>
+
+<style>
+*{box-sizing:border-box}
+body{
+ margin:0;
+ font-family:Arial,sans-serif;
+ background:#f1f5f9;
+ color:#172554;
+}
+header{
+ background:linear-gradient(135deg,#075985,#0284c7);
+ color:white;
+ padding:22px 16px;
+ border-radius:0 0 22px 22px;
+}
+header h2{margin:0 0 8px}
+header p{margin:5px 0;font-size:14px}
+.container{max-width:900px;margin:auto;padding:16px}
+.welcome{
+ background:white;
+ padding:18px;
+ border-radius:15px;
+ margin:15px 0;
+ box-shadow:0 3px 12px #0001;
+}
+.welcome h3{margin:0 0 8px;color:#075985}
+.status{font-size:13px;color:#475569}
+.grid{
+ display:grid;
+ grid-template-columns:repeat(2,1fr);
+ gap:13px;
+ margin-top:18px;
+}
+.tile{
+ background:white;
+ border-radius:15px;
+ padding:20px 12px;
+ text-align:center;
+ box-shadow:0 3px 12px #0001;
+ text-decoration:none;
+ color:#172554;
+ border:1px solid #e2e8f0;
+}
+.tile .emoji{font-size:30px;display:block;margin-bottom:9px}
+.tile strong{font-size:15px}
+.tile small{display:block;color:#64748b;margin-top:6px}
+.tile:active{transform:scale(.97)}
+.section-title{margin:24px 0 10px;color:#075985}
+button{
+ width:100%;
+ padding:13px;
+ border:0;
+ border-radius:10px;
+ background:#dc2626;
+ color:white;
+ font-size:16px;
+ font-weight:bold;
+ margin-top:22px;
+ cursor:pointer;
+}
+.info{
+ background:#e0f2fe;
+ padding:13px;
+ border-radius:12px;
+ font-size:13px;
+ line-height:1.6;
+ margin-top:18px;
+}
+#loading{text-align:center;padding:30px;color:#475569}
+#error{
+ display:none;
+ background:#fee2e2;
+ color:#991b1b;
+ padding:15px;
+ border-radius:10px;
+ margin:15px 0;
+}
+@media(max-width:380px){
+ .grid{grid-template-columns:1fr}
+}
+</style>
+</head>
+
+<body>
+
+<header>
+ <h2>🏪 Digital Wani</h2>
+ <p>दुकानदार व्यवस्थापन विभाग</p>
+ <p>आपला तालुका • आपली माणसं • आपला व्यवसाय</p>
+</header>
+
+<div class="container">
+
+ <div id="loading">माहिती लोड होत आहे...</div>
+ <div id="error"></div>
+
+ <div id="main" style="display:none">
+
+  <div class="welcome">
+   <h3>नमस्कार, <span id="ownerName">दुकानदार</span> 👋</h3>
+   <p>🏪 दुकान: <strong id="shopName">-</strong></p>
+   <p>📍 गाव: <strong id="village">-</strong></p>
+   <p class="status">नोंदणी स्थिती: <strong id="approval">-</strong></p>
+   <p class="status">सदस्यत्व स्थिती: <strong id="membership">-</strong></p>
+  </div>
+
+  <h3 class="section-title">📊 दुकान व्यवस्थापन</h3>
+
+  <div class="grid">
+
+   <a class="tile" href="shopkeeper-billing.html">
+    <span class="emoji">🧾</span>
+    <strong>नवीन बिल तयार करा</strong>
+    <small>ग्राहकांचे बिल बनवा</small>
+   </a>
+
+   <a class="tile" href="shopkeeper-bill-history.html">
+    <span class="emoji">📚</span>
+    <strong>बिल इतिहास</strong>
+    <small>जुनी बिले पहा</small>
+   </a>
+
+   <a class="tile" href="shopkeeper-stock.html">
+    <span class="emoji">📦</span>
+    <strong>स्टॉक व्यवस्थापन</strong>
+    <small>वस्तूंची नोंद व शिल्लक</small>
+   </a>
+
+   <a class="tile" href="shopkeeper-credit.html">
+    <span class="emoji">💰</span>
+    <strong>उधारी व्यवस्थापन</strong>
+    <small>ग्राहकांची बाकी रक्कम</small>
+   </a>
+
+   <a class="tile" href="shopkeeper-expenses.html">
+    <span class="emoji">💸</span>
+    <strong>दुकान खर्च</strong>
+    <small>दैनिक व मासिक खर्च</small>
+   </a>
+
+   <a class="tile" href="shopkeeper-reports.html">
+    <span class="emoji">📈</span>
+    <strong>अहवाल</strong>
+    <small>उत्पन्न व विक्री माहिती</small>
+   </a>
+
+   <a class="tile" href="shopkeeper-customers.html">
+    <span class="emoji">👥</span>
+    <strong>ग्राहक यादी</strong>
+    <small>ग्राहकांची माहिती</small>
+   </a>
+
+   <a class="tile" href="shopkeeper-profile.html">
+    <span class="emoji">⚙️</span>
+    <strong>दुकानाची माहिती</strong>
+    <small>नाव, लोगो व संपर्क</small>
+   </a>
+
+  </div>
+
+  <div class="info">
+   <strong>सूचना:</strong><br>
+   तुमच्या दुकानाची बिले, ग्राहक, स्टॉक, उधारी आणि खर्च यांची माहिती स्वतंत्रपणे व्यवस्थापित करण्यासाठी हा विभाग तयार केला जात आहे.
+  </div>
+
+  <button id="logoutBtn">Logout / बाहेर पडा</button>
+
+ </div>
+</div>
+
+<script type="module">
+import {auth,db} from "./firebase-config.js";
+import {
+ onAuthStateChanged,
+ signOut
+} from "https://www.gstatic.com/firebasejs/11.6.0/firebase-auth.js";
+
+import {
+ doc,
+ getDoc
+} from "https://www.gstatic.com/firebasejs/11.6.0/firebase-firestore.js";
+
+const loading=document.getElementById("loading");
+const main=document.getElementById("main");
+const errorBox=document.getElementById("error");
+
+function showError(message){
+ loading.style.display="none";
+ errorBox.style.display="block";
+ errorBox.textContent=message;
+}
+
+onAuthStateChanged(auth,async(user)=>{
+ if(!user){
+  location.replace("shopkeeper-login.html");
+  return;
+ }
+
+ try{
+  const ref=doc(db,"shopkeepers",user.uid);
+  const snap=await getDoc(ref);
+
+  if(!snap.exists()){
+   await signOut(auth);
+   showError("दुकानदाराची नोंदणी माहिती सापडली नाही.");
+   return;
+  }
+
+  const data=snap.data();
+
+  if(data.approval!=="approved"){
+   await signOut(auth);
+   showError("तुमचे दुकानदार खाते अद्याप Admin कडून मंजूर झालेले नाही.");
+   return;
+  }
+
+  if(data.membership!=="active"){
+   await signOut(auth);
+   showError("तुमचे सदस्यत्व सक्रिय नाही. कृपया Admin शी संपर्क करा.");
+   return;
+  }
+
+  document.getElementById("ownerName").textContent=data.name||"दुकानदार";
+  document.getElementById("shopName").textContent=data.shopName||"दुकानाचे नाव उपलब्ध नाही";
+  document.getElementById("village").textContent=data.village||"-";
+  document.getElementById("approval").textContent="मंजूर";
+  document.getElementById("membership").textContent="सक्रिय";
+
+  loading.style.display="none";
+  main.style.display="block";
+
+ }catch(error){
+  console.error(error);
+  showError("माहिती लोड झाली नाही. कृपया नंतर पुन्हा प्रयत्न करा.");
+ }
+});
+
+document.getElementById("logoutBtn").addEventListener("click",async()=>{
+ try{
+  await signOut(auth);
+  location.replace("shopkeeper-login.html");
+ }catch(error){
+  alert("Logout करता आले नाही.");
+ }
+});
+</script>
+
+</body>
+</html>
