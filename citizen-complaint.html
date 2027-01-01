@@ -1,0 +1,196 @@
+
+<!DOCTYPE html>
+<html lang="mr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Digital Wani - तक्रार नोंदणी</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;padding:18px;background:#f1f5f9;font-family:Arial,sans-serif;color:#172033}
+.container{max-width:650px;margin:auto}
+.header{background:linear-gradient(135deg,#123c70,#087e8b);color:white;padding:22px;border-radius:15px;margin-bottom:18px}
+.card{background:white;padding:20px;border-radius:14px;box-shadow:0 3px 12px #0001}
+h2{margin-top:0}
+label{display:block;margin:15px 0 6px;font-weight:bold}
+input,select,textarea{width:100%;padding:12px;border:1px solid #cbd5e1;border-radius:8px;font-size:15px}
+textarea{min-height:120px;resize:vertical}
+button{width:100%;padding:14px;border:0;border-radius:9px;background:#087e8b;color:white;font-weight:bold;font-size:16px;margin-top:18px;cursor:pointer}
+button:disabled{opacity:.5}
+.back{background:#e2e8f0;color:#172033;width:auto;padding:10px 15px;margin:0 0 15px}
+.message{padding:12px;border-radius:8px;margin-top:15px;line-height:1.6}
+.success{background:#dcfce7;color:#166534}
+.error{background:#fee2e2;color:#991b1b}
+.small{font-size:13px;color:#64748b;line-height:1.6}
+</style>
+</head>
+<body>
+<div class="container">
+
+<div class="header">
+<h2>📝 Digital Wani</h2>
+<h3>नागरिक तक्रार नोंदणी</h3>
+<p>आपली समस्या किंवा तक्रार येथे नोंदवा.</p>
+</div>
+
+<button class="back" onclick="location.href='citizen-dashboard.html'">
+← मागे जा
+</button>
+
+<div class="card">
+<h2>तक्रार फॉर्म</h2>
+
+<form id="complaintForm">
+
+<label>नागरिकाचे नाव</label>
+<input id="name" required maxlength="100" placeholder="आपले पूर्ण नाव">
+
+<label>मोबाईल नंबर</label>
+<input id="mobile" required maxlength="10" inputmode="numeric" pattern="[0-9]{10}" placeholder="10 अंकी मोबाईल नंबर">
+
+<label>गाव</label>
+<input id="village" required maxlength="100" placeholder="आपल्या गावाचे नाव">
+
+<label>तक्रारीचा प्रकार</label>
+<select id="category" required>
+<option value="">तक्रारीचा प्रकार निवडा</option>
+<option value="अ‍ॅप समस्या">अ‍ॅप समस्या</option>
+<option value="नोंदणी समस्या">नोंदणी समस्या</option>
+<option value="पेमेंट समस्या">पेमेंट समस्या</option>
+<option value="दुकानदार संबंधित">दुकानदार संबंधित</option>
+<option value="शेतकरी संबंधित">शेतकरी संबंधित</option>
+<option value="व्यावसायिक संबंधित">व्यावसायिक संबंधित</option>
+<option value="मजूर संबंधित">मजूर संबंधित</option>
+<option value="इतर">इतर</option>
+</select>
+
+<label>तक्रारीचा तपशील</label>
+<textarea id="description" required minlength="10" maxlength="2000" placeholder="आपली समस्या सविस्तर लिहा..."></textarea>
+
+<p class="small">कृपया योग्य माहिती भरा. तक्रार सबमिट केल्यानंतर तक्रार क्रमांक मिळेल.</p>
+
+<button type="submit" id="submitBtn">तक्रार सबमिट करा</button>
+</form>
+
+<div id="message"></div>
+</div>
+</div>
+
+<script type="module">
+import { auth, db } from "./firebase-config.js";
+
+import {
+  onAuthStateChanged
+} from "https://www.gstatic.com/firebasejs/11.6.0/firebase-auth.js";
+
+import {
+  doc, getDoc, collection, addDoc, serverTimestamp
+} from "https://www.gstatic.com/firebasejs/11.6.0/firebase-firestore.js";
+
+let currentUser = null;
+let citizenData = null;
+
+const form = document.getElementById("complaintForm");
+const message = document.getElementById("message");
+const submitBtn = document.getElementById("submitBtn");
+
+function showMessage(text, type) {
+  message.className = "message " + type;
+  message.textContent = text;
+}
+
+onAuthStateChanged(auth, async (user) => {
+  if (!user) {
+    location.replace("citizen-login.html");
+    return;
+  }
+
+  currentUser = user;
+
+  try {
+    const snap = await getDoc(doc(db, "citizens", user.uid));
+
+    if (!snap.exists()) {
+      showMessage("नागरिक खाते सापडले नाही.", "error");
+      form.querySelector("button").disabled = true;
+      return;
+    }
+
+    citizenData = snap.data();
+
+    document.getElementById("name").value = citizenData.name || "";
+    document.getElementById("mobile").value = citizenData.mobile || "";
+    document.getElementById("village").value = citizenData.village || "";
+
+  } catch (error) {
+    showMessage("माहिती मिळवता आली नाही: " + error.message, "error");
+  }
+});
+
+form.addEventListener("submit", async (event) => {
+  event.preventDefault();
+
+  if (!currentUser || !citizenData) {
+    showMessage("कृपया नागरिक खात्यात लॉगिन करा.", "error");
+    return;
+  }
+
+  const name = document.getElementById("name").value.trim();
+  const mobile = document.getElementById("mobile").value.trim();
+  const village = document.getElementById("village").value.trim();
+  const category = document.getElementById("category").value;
+  const description = document.getElementById("description").value.trim();
+
+  if (!/^[0-9]{10}$/.test(mobile)) {
+    showMessage("योग्य 10 अंकी मोबाईल नंबर टाका.", "error");
+    return;
+  }
+
+  if (description.length < 10) {
+    showMessage("तक्रारीचा तपशील किमान 10 अक्षरांचा असावा.", "error");
+    return;
+  }
+
+  submitBtn.disabled = true;
+  submitBtn.textContent = "तक्रार नोंदवली जात आहे...";
+
+  try {
+    const complaintRef = await addDoc(collection(db, "complaints"), {
+      complaintNo: "DW-" + Date.now(),
+      userId: currentUser.uid,
+      name,
+      mobile,
+      village,
+      category,
+      description,
+      status: "pending",
+      adminReply: "",
+      createdAt: serverTimestamp()
+    });
+
+    const complaintNo = "DW-" + complaintRef.id.slice(-8).toUpperCase();
+
+    showMessage(
+      "आपली तक्रार नोंदवली गेली. तक्रार क्रमांक: " + complaintNo,
+      "success"
+    );
+
+    form.reset();
+
+    document.getElementById("name").value = citizenData.name || "";
+    document.getElementById("mobile").value = citizenData.mobile || "";
+    document.getElementById("village").value = citizenData.village || "";
+
+  } catch (error) {
+    showMessage(
+      "तक्रार नोंदवता आली नाही. Firestore Rules तपासा. " + error.message,
+      "error"
+    );
+  } finally {
+    submitBtn.disabled = false;
+    submitBtn.textContent = "तक्रार सबमिट करा";
+  }
+});
+</script>
+</body>
+</html>
