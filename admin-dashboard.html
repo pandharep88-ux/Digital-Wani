@@ -32,6 +32,7 @@ footer{text-align:center;padding:22px;color:#64748b;font-size:12px}
 </style>
 </head>
 <body>
+
 <header>
 <div class="top">
 <div>
@@ -46,10 +47,10 @@ footer{text-align:center;padding:22px;color:#64748b;font-size:12px}
 <main class="container">
 <h3>📊 Dashboard Overview</h3>
 <div class="stats">
-<div class="stat"><strong>—</strong><p>नागरिक</p></div>
-<div class="stat"><strong>—</strong><p>दुकानदार</p></div>
-<div class="stat"><strong>—</strong><p>शेतकरी</p></div>
-<div class="stat"><strong>—</strong><p>इतर सदस्य</p></div>
+<div class="stat"><strong id="citizenCount">—</strong><p>नागरिक</p></div>
+<div class="stat"><strong id="shopCount">—</strong><p>दुकानदार</p></div>
+<div class="stat"><strong id="farmerCount">—</strong><p>शेतकरी</p></div>
+<div class="stat"><strong id="otherCount">—</strong><p>व्यावसायिक + मजूर</p></div>
 </div>
 
 <h3>⚙️ व्यवस्थापन विभाग</h3>
@@ -79,6 +80,10 @@ footer{text-align:center;padding:22px;color:#64748b;font-size:12px}
 <div class="emoji">🏘️</div><b>गाव व्यवस्थापन</b><small>गावांची नोंद</small>
 </div>
 
+<div class="item" onclick="openSection('सदस्य अहवाल')">
+<div class="emoji">📋</div><b>सदस्य अहवाल</b><small>सर्व सदस्यांची माहिती</small>
+</div>
+
 <div class="item" onclick="openSection('फी व पेमेंट')">
 <div class="emoji">💰</div><b>फी व पेमेंट</b><small>फी आणि पावत्या</small>
 </div>
@@ -94,17 +99,17 @@ footer{text-align:center;padding:22px;color:#64748b;font-size:12px}
 </div>
 
 <div class="note">
-<strong>सूचना:</strong> सर्व विभागांची प्रत्यक्ष कार्यप्रणाली टप्प्याटप्प्याने जोडली जात आहे.
+<strong>सूचना:</strong> सदस्य संख्या Firestore मधून लोड होते. सर्व विभागांची कार्यप्रणाली टप्प्याटप्प्याने जोडली जात आहे.
 </div>
 </main>
 
-<footer>Digital Wani © 2026</footer>
+<footer>Digital Wani © 2027</footer>
 
 <script type="module">
 import {auth,db} from "./firebase-config.js";
 import {onAuthStateChanged,signOut}
 from "https://www.gstatic.com/firebasejs/11.6.0/firebase-auth.js";
-import {doc,getDoc}
+import {doc,getDoc,collection,getCountFromServer}
 from "https://www.gstatic.com/firebasejs/11.6.0/firebase-firestore.js";
 
 let verifiedAdmin=false;
@@ -122,12 +127,42 @@ onAuthStateChanged(auth,async(user)=>{
    return;
   }
   verifiedAdmin=true;
+  await loadCounts();
  }catch(error){
-  alert("Admin तपासणी अयशस्वी.");
+  console.error(error);
+  alert("Admin तपासणी किंवा माहिती लोड अयशस्वी. Rules तपासा.");
   await signOut(auth);
   location.replace("./admin-login.html");
  }
 });
+
+async function countCollection(name){
+ const result=await getCountFromServer(collection(db,name));
+ return result.data().count;
+}
+
+async function loadCounts(){
+ try{
+  const [citizens,shops,farmers,professionals,workers]=await Promise.all([
+   countCollection("citizens"),
+   countCollection("shopkeepers"),
+   countCollection("farmers"),
+   countCollection("professionals"),
+   countCollection("workers")
+  ]);
+
+  document.getElementById("citizenCount").textContent=citizens;
+  document.getElementById("shopCount").textContent=shops;
+  document.getElementById("farmerCount").textContent=farmers;
+  document.getElementById("otherCount").textContent=professionals+workers;
+ }catch(error){
+  console.error(error);
+  document.getElementById("citizenCount").textContent="!";
+  document.getElementById("shopCount").textContent="!";
+  document.getElementById("farmerCount").textContent="!";
+  document.getElementById("otherCount").textContent="!";
+ }
+}
 
 document.getElementById("logoutBtn").addEventListener("click",async()=>{
  await signOut(auth);
@@ -139,14 +174,17 @@ window.openSection=function(name){
   alert("Admin Login तपासणी सुरू आहे.");
   return;
  }
+
  const pages={
   "नागरिक व्यवस्थापन":"admin-citizens.html",
   "दुकानदार व्यवस्थापन":"admin-shopkeepers.html",
   "शेतकरी व्यवस्थापन":"admin-farmers.html",
   "व्यावसायिक व्यवस्थापन":"admin-professionals.html",
   "मजूर व्यवस्थापन":"admin-workers.html",
-  "गाव व्यवस्थापन":"admin-villages.html"
+  "गाव व्यवस्थापन":"admin-villages.html",
+  "सदस्य अहवाल":"admin-member-reports.html"
  };
+
  if(pages[name]){
   location.href="./"+pages[name];
  }else{
