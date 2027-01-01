@@ -1,0 +1,279 @@
+
+<!DOCTYPE html>
+<html lang="mr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>कामाचे दिवस व मजुरी | Digital Wani</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;font-family:Arial,sans-serif;background:#fff7ed;color:#431407}
+header{background:linear-gradient(135deg,#7c2d12,#ea580c);color:white;padding:20px}
+main{max-width:850px;margin:auto;padding:15px}
+.card{background:white;padding:18px;border-radius:13px;margin:14px 0;box-shadow:0 2px 10px #0001}
+label{display:block;font-weight:bold;margin:12px 0 6px}
+input,textarea{width:100%;padding:12px;border:1px solid #fed7aa;border-radius:8px;font-size:15px}
+button,.back{display:inline-block;padding:12px 16px;border:0;border-radius:8px;background:#9a3412;color:white;text-decoration:none;cursor:pointer;margin-top:12px}
+button:disabled{opacity:.5}
+.grid{display:grid;grid-template-columns:repeat(2,1fr);gap:10px}
+.stat{background:#fff7ed;padding:13px;border-radius:10px;text-align:center}
+.stat b{display:block;font-size:20px;color:#9a3412;margin-top:5px}
+.record{border:1px solid #fed7aa;border-radius:10px;padding:14px;margin:12px 0}
+.record h3{margin:0 0 8px}
+.info{line-height:1.8;font-size:14px}
+#message{display:none;padding:12px;border-radius:8px;margin-top:12px}
+@media(max-width:500px){.grid{grid-template-columns:1fr 1fr}}
+</style>
+</head>
+<body>
+
+<header>
+<h2>📅 कामाचे दिवस व मजुरी</h2>
+<div>Digital Wani | मजूर विभाग</div>
+</header>
+
+<main>
+<a class="back" href="worker-dashboard.html">← Dashboard</a>
+
+<div class="card">
+<h3>💰 मजुरीचा हिशोब</h3>
+<div class="grid">
+<div class="stat">एकूण मजुरी<b id="total">₹0</b></div>
+<div class="stat">मिळालेले पैसे<b id="paid">₹0</b></div>
+<div class="stat">बाकी पैसे<b id="due">₹0</b></div>
+<div class="stat">कामाचे दिवस<b id="days">0</b></div>
+</div>
+</div>
+
+<div class="card">
+<h3>नवीन कामाची नोंद</h3>
+
+<form id="wageForm">
+<label>कामाचे नाव</label>
+<input id="workName" required maxlength="100" placeholder="उदा. घर बांधकाम">
+
+<label>व्यवसाय / मालकाचे नाव</label>
+<input id="businessName" required maxlength="100">
+
+<label>कामाचे ठिकाण / गाव</label>
+<input id="village" required maxlength="100">
+
+<label>कामाची तारीख</label>
+<input type="date" id="workDate" required>
+
+<label>कामाचे दिवस</label>
+<input type="number" id="workDays" min="0.5" max="365" step="0.5" required>
+
+<label>रोजची मजुरी (₹)</label>
+<input type="number" id="dailyWage" min="1" max="1000000" step="0.01" required>
+
+<label>मिळालेले पैसे (₹)</label>
+<input type="number" id="paidAmount" min="0" step="0.01" value="0" required>
+
+<label>अधिक माहिती (ऐच्छिक)</label>
+<textarea id="details" rows="3" maxlength="500"></textarea>
+
+<p id="calculation">एकूण: ₹0 | बाकी: ₹0</p>
+
+<button type="submit" id="saveBtn">नोंद जतन करा</button>
+<div id="message"></div>
+</form>
+</div>
+
+<div class="card">
+<h3>माझ्या मजुरीच्या नोंदी</h3>
+<div id="records">नोंदी लोड होत आहेत...</div>
+</div>
+</main>
+
+<script type="module">
+import {auth,db} from "./firebase-config.js";
+
+import {
+ onAuthStateChanged
+} from "https://www.gstatic.com/firebasejs/11.6.0/firebase-auth.js";
+
+import {
+ doc,getDoc,collection,query,where,getDocs,
+ addDoc,serverTimestamp
+} from "https://www.gstatic.com/firebasejs/11.6.0/firebase-firestore.js";
+
+const $=id=>document.getElementById(id);
+let currentUser=null;
+
+function money(n){
+ return "₹"+Number(n||0).toLocaleString("en-IN",{maximumFractionDigits:2});
+}
+
+function safe(value){
+ return String(value??"").replace(/[&<>"']/g,ch=>({
+ "&":"&amp;","<":"&lt;",">":"&gt;",
+ '"':"&quot;","'":"&#039;"
+ }[ch]));
+}
+
+function showMessage(text,success=false){
+ $("message").style.display="block";
+ $("message").style.background=success?"#dcfce7":"#fee2e2";
+ $("message").style.color=success?"#166534":"#991b1b";
+ $("message").textContent=text;
+}
+
+function calculate(){
+ const days=Number($("workDays").value)||0;
+ const rate=Number($("dailyWage").value)||0;
+ const paid=Number($("paidAmount").value)||0;
+ const total=days*rate;
+ const due=total-paid;
+ $("calculation").textContent=
+ "एकूण: "+money(total)+" | बाकी: "+money(due);
+}
+
+["workDays","dailyWage","paidAmount"].forEach(id=>{
+ $(id).addEventListener("input",calculate);
+});
+
+onAuthStateChanged(auth,async user=>{
+ if(!user){
+  location.href="worker-login.html";
+  return;
+ }
+
+ currentUser=user;
+
+ try{
+  const snap=await getDoc(doc(db,"workers",user.uid));
+
+  if(!snap.exists()||snap.data().role!=="worker"){
+   $("records").textContent="मजूर खाते उपलब्ध नाही.";
+   return;
+  }
+
+  const p=snap.data();
+
+  if(p.approval!=="approved"||p.membership!=="active"){
+   $("records").textContent="Admin मंजुरी आणि Active सदस्यत्व आवश्यक आहे.";
+   $("saveBtn").disabled=true;
+   return;
+  }
+
+  $("records").textContent="नोंदी लोड होत आहेत...";
+  await loadRecords();
+
+ }catch(error){
+  console.error(error);
+  $("records").textContent="माहिती लोड झाली नाही.";
+ }
+});
+
+async function loadRecords(){
+ const q=query(
+  collection(db,"workerWages"),
+  where("workerId","==",currentUser.uid)
+ );
+
+ const result=await getDocs(q);
+
+ if(result.empty){
+  $("records").textContent="अद्याप कोणतीही नोंद नाही.";
+  updateStats([]);
+  return;
+ }
+
+ const items=result.docs.map(d=>({id:d.id,...d.data()}));
+ items.sort((a,b)=>String(b.workDate||"").localeCompare(String(a.workDate||"")));
+
+ updateStats(items);
+
+ $("records").innerHTML="";
+
+ items.forEach(item=>{
+  const div=document.createElement("div");
+  div.className="record";
+
+  div.innerHTML=`
+   <h3>${safe(item.workName)}</h3>
+   <div class="info">
+    <b>व्यवसाय / मालक:</b> ${safe(item.businessName)}<br>
+    <b>गाव:</b> ${safe(item.village)}<br>
+    <b>तारीख:</b> ${safe(item.workDate)}<br>
+    <b>कामाचे दिवस:</b> ${safe(item.workDays)}<br>
+    <b>रोजची मजुरी:</b> ${money(item.dailyWage)}<br>
+    <b>एकूण मजुरी:</b> ${money(item.total)}<br>
+    <b>मिळालेले पैसे:</b> ${money(item.paid)}<br>
+    <b>बाकी:</b> ${money(item.due)}<br>
+    <b>माहिती:</b> ${safe(item.details||"—")}
+   </div>
+  `;
+
+  $("records").appendChild(div);
+ });
+}
+
+function updateStats(items){
+ let total=0,paid=0,due=0,days=0;
+
+ items.forEach(x=>{
+  total+=Number(x.total)||0;
+  paid+=Number(x.paid)||0;
+  due+=Number(x.due)||0;
+  days+=Number(x.workDays)||0;
+ });
+
+ $("total").textContent=money(total);
+ $("paid").textContent=money(paid);
+ $("due").textContent=money(due);
+ $("days").textContent=days;
+}
+
+$("wageForm").addEventListener("submit",async e=>{
+ e.preventDefault();
+
+ if(!currentUser)return;
+
+ const workDays=Number($("workDays").value);
+ const dailyWage=Number($("dailyWage").value);
+ const paid=Number($("paidAmount").value);
+ const total=Number((workDays*dailyWage).toFixed(2));
+ const due=Number((total-paid).toFixed(2));
+
+ if(!Number.isFinite(workDays)||workDays<=0||workDays>365||
+    !Number.isFinite(dailyWage)||dailyWage<=0||
+    !Number.isFinite(paid)||paid<0||paid>total){
+  showMessage("कामाचे दिवस, मजुरी किंवा मिळालेली रक्कम तपासा.");
+  return;
+ }
+
+ $("saveBtn").disabled=true;
+
+ try{
+  await addDoc(collection(db,"workerWages"),{
+   workerId:currentUser.uid,
+   workName:$("workName").value.trim(),
+   businessName:$("businessName").value.trim(),
+   village:$("village").value.trim(),
+   workDate:$("workDate").value,
+   workDays:workDays,
+   dailyWage:dailyWage,
+   total:total,
+   paid:paid,
+   due:due,
+   details:$("details").value.trim(),
+   createdAt:serverTimestamp()
+  });
+
+  showMessage("मजुरीची नोंद यशस्वीपणे जतन झाली.",true);
+  $("wageForm").reset();
+  calculate();
+  await loadRecords();
+
+ }catch(error){
+  console.error(error);
+  showMessage("नोंद जतन झाली नाही. Rules तयार झाल्यावर पुन्हा प्रयत्न करा.");
+ }finally{
+  $("saveBtn").disabled=false;
+ }
+});
+</script>
+</body>
+</html>
