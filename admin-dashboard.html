@@ -28,7 +28,10 @@ h3{margin:24px 0 13px}
 .item small{display:block;color:#64748b;margin-top:5px}
 .note{background:#fff7ed;color:#9a3412;padding:14px;border-radius:10px;font-size:13px;margin-top:20px}
 footer{text-align:center;padding:22px;color:#64748b;font-size:12px}
-@media(min-width:700px){.stats{grid-template-columns:repeat(4,1fr)}.menu{grid-template-columns:repeat(4,1fr)}}
+@media(min-width:700px){
+.stats{grid-template-columns:repeat(4,1fr)}
+.menu{grid-template-columns:repeat(4,1fr)}
+}
 </style>
 </head>
 <body>
@@ -46,6 +49,7 @@ footer{text-align:center;padding:22px;color:#64748b;font-size:12px}
 
 <main class="container">
 <h3>📊 Dashboard Overview</h3>
+
 <div class="stats">
 <div class="stat"><strong id="citizenCount">—</strong><p>नागरिक</p></div>
 <div class="stat"><strong id="shopCount">—</strong><p>दुकानदार</p></div>
@@ -99,7 +103,7 @@ footer{text-align:center;padding:22px;color:#64748b;font-size:12px}
 </div>
 
 <div class="note">
-<strong>सूचना:</strong> सदस्य संख्या Firestore मधून लोड होते. सर्व विभागांची कार्यप्रणाली टप्प्याटप्प्याने जोडली जात आहे.
+<strong>सूचना:</strong> सर्व विभागांची प्रत्यक्ष कार्यप्रणाली टप्प्याटप्प्याने जोडली जात आहे.
 </div>
 </main>
 
@@ -109,8 +113,9 @@ footer{text-align:center;padding:22px;color:#64748b;font-size:12px}
 import {auth,db} from "./firebase-config.js";
 import {onAuthStateChanged,signOut}
 from "https://www.gstatic.com/firebasejs/11.6.0/firebase-auth.js";
-import {doc,getDoc,collection,getCountFromServer}
-from "https://www.gstatic.com/firebasejs/11.6.0/firebase-firestore.js";
+import {
+doc,getDoc,collection,getCountFromServer
+} from "https://www.gstatic.com/firebasejs/11.6.0/firebase-firestore.js";
 
 let verifiedAdmin=false;
 
@@ -119,18 +124,22 @@ onAuthStateChanged(auth,async(user)=>{
   location.replace("./admin-login.html");
   return;
  }
+
  try{
   const snap=await getDoc(doc(db,"admins",user.uid));
+
   if(!snap.exists() || snap.data().active!==true){
    await signOut(auth);
    location.replace("./admin-login.html");
    return;
   }
+
   verifiedAdmin=true;
   await loadCounts();
+
  }catch(error){
   console.error(error);
-  alert("Admin तपासणी किंवा माहिती लोड अयशस्वी. Rules तपासा.");
+  alert("Admin तपासणी अयशस्वी.");
   await signOut(auth);
   location.replace("./admin-login.html");
  }
@@ -155,6 +164,7 @@ async function loadCounts(){
   document.getElementById("shopCount").textContent=shops;
   document.getElementById("farmerCount").textContent=farmers;
   document.getElementById("otherCount").textContent=professionals+workers;
+
  }catch(error){
   console.error(error);
   document.getElementById("citizenCount").textContent="!";
@@ -170,6 +180,7 @@ document.getElementById("logoutBtn").addEventListener("click",async()=>{
 });
 
 window.openSection=function(name){
+
  if(!verifiedAdmin){
   alert("Admin Login तपासणी सुरू आहे.");
   return;
@@ -182,7 +193,8 @@ window.openSection=function(name){
   "व्यावसायिक व्यवस्थापन":"admin-professionals.html",
   "मजूर व्यवस्थापन":"admin-workers.html",
   "गाव व्यवस्थापन":"admin-villages.html",
-  "सदस्य अहवाल":"admin-member-reports.html"
+  "सदस्य अहवाल":"admin-member-reports.html",
+  "फी व पेमेंट":"admin-payments.html"
  };
 
  if(pages[name]){
