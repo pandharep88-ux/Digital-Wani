@@ -1,0 +1,264 @@
+
+<!DOCTYPE html>
+<html lang="mr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Digital Wani - Backup</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;font-family:Arial,sans-serif;background:#f1f5f9;color:#172033}
+header{background:linear-gradient(135deg,#123b72,#087e8b);color:white;padding:22px 16px}
+header h2{margin:0 0 6px}
+.container{max-width:950px;margin:22px auto;padding:0 14px}
+.card{background:white;padding:19px;border-radius:13px;margin-bottom:16px;box-shadow:0 2px 10px #0001}
+h3{margin-top:0;color:#075985}
+.info{background:#e0f2fe;padding:13px;border-radius:9px;font-size:14px;line-height:1.6}
+.warning{background:#fff7ed;padding:13px;border-radius:9px;font-size:14px;line-height:1.6;color:#9a3412}
+button{padding:12px 16px;border:0;border-radius:8px;background:#087e8b;color:white;font-weight:bold;cursor:pointer;margin:5px}
+.secondary{background:#334155}
+.status{padding:12px;background:#e0f2fe;border-radius:8px;margin-bottom:15px}
+.options{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:12px}
+.option{padding:13px;border:1px solid #dbe3ec;border-radius:9px}
+.option label{font-weight:bold}
+.option input{margin-right:8px}
+#progress{font-weight:bold;margin-top:12px}
+</style>
+</head>
+<body>
+
+<header>
+<h2>💾 Digital Wani - Backup</h2>
+<p>महत्त्वाच्या डेटाचा बॅकअप डाउनलोड करा</p>
+</header>
+
+<div class="container">
+
+<div id="status" class="status">Admin तपासणी सुरू आहे...</div>
+
+<div class="card">
+<h3>⚠️ Backup बाबत महत्त्वाची माहिती</h3>
+<div class="warning">
+Backup फाइलमध्ये सदस्यांची वैयक्तिक माहिती आणि पेमेंट रेकॉर्ड असू शकतात.
+ही फाइल सुरक्षित ठिकाणी ठेवा. अनोळखी व्यक्तीला पाठवू नका.
+</div>
+<p class="info">
+हा Backup निवडलेल्या Firestore Collections मधील माहिती JSON स्वरूपात डाउनलोड करतो. तो संपूर्ण Firebase प्रकल्पाचा अधिकृत Backup नाही.
+</p>
+</div>
+
+<div class="card">
+<h3>📦 कोणत्या माहितीचा Backup घ्यायचा?</h3>
+
+<div class="options">
+<div class="option"><label><input type="checkbox" class="collection" value="citizens" checked> नागरिक</label></div>
+<div class="option"><label><input type="checkbox" class="collection" value="shopkeepers" checked> दुकानदार</label></div>
+<div class="option"><label><input type="checkbox" class="collection" value="farmers" checked> शेतकरी</label></div>
+<div class="option"><label><input type="checkbox" class="collection" value="professionals" checked> व्यावसायिक</label></div>
+<div class="option"><label><input type="checkbox" class="collection" value="workers" checked> मजूर</label></div>
+<div class="option"><label><input type="checkbox" class="collection" value="payments" checked> पेमेंट रेकॉर्ड</label></div>
+<div class="option"><label><input type="checkbox" class="collection" value="villages" checked> गावांची माहिती</label></div>
+<div class="option"><label><input type="checkbox" class="collection" value="notifications" checked> सूचना</label></div>
+<div class="option"><label><input type="checkbox" class="collection" value="complaints" checked> तक्रारी</label></div>
+<div class="option"><label><input type="checkbox" class="collection" value="activityLogs" checked> Activity Logs</label></div>
+<div class="option"><label><input type="checkbox" class="collection" value="appSettings" checked> App Settings</label></div>
+</div>
+
+<p id="progress"></p>
+
+<button onclick="downloadBackup()">⬇ पूर्ण निवडलेला Backup डाउनलोड</button>
+<button class="secondary" onclick="selectAll(true)">सर्व निवडा</button>
+<button class="secondary" onclick="selectAll(false)">सर्व काढा</button>
+</div>
+
+<div class="card">
+<h3>📊 शेवटचा Backup</h3>
+<p id="lastBackup">या सत्रात अजून Backup घेतलेला नाही.</p>
+</div>
+
+<div class="card">
+<button class="secondary" onclick="location.href='admin-dashboard.html'">⬅ Dashboard</button>
+</div>
+
+</div>
+
+<script type="module">
+import {auth,db} from "./firebase-config.js";
+
+import {
+ onAuthStateChanged
+} from "https://www.gstatic.com/firebasejs/11.6.0/firebase-auth.js";
+
+import {
+ collection,getDocs,doc,getDoc
+} from "https://www.gstatic.com/firebasejs/11.6.0/firebase-firestore.js";
+
+let authorized=false;
+let backupRunning=false;
+
+function status(text){
+ document.getElementById("status").textContent=text;
+}
+
+function selectAll(checked){
+ document.querySelectorAll(".collection").forEach(item=>{
+  item.checked=checked;
+ });
+}
+window.selectAll=selectAll;
+
+onAuthStateChanged(auth,async user=>{
+ if(!user){
+  location.href="admin-login.html";
+  return;
+ }
+
+ try{
+  const snap=await getDoc(doc(db,"admins",user.uid));
+
+  if(!snap.exists()||snap.data().active!==true){
+   await auth.signOut();
+   location.href="admin-login.html";
+   return;
+  }
+
+  authorized=true;
+  status("Admin तपासणी पूर्ण. Backup घेण्यासाठी तयार.");
+ }catch(error){
+  status("Admin तपासणी त्रुटी: "+error.message);
+ }
+});
+
+function serialize(value){
+ if(value===null||value===undefined)return value;
+
+ if(value instanceof Date){
+  return value.toISOString();
+ }
+
+ if(typeof value.toDate==="function"){
+  return {
+   _type:"FirestoreTimestamp",
+   value:value.toDate().toISOString()
+  };
+ }
+
+ if(Array.isArray(value)){
+  return value.map(serialize);
+ }
+
+ if(typeof value==="object"){
+  const result={};
+  for(const key of Object.keys(value)){
+   result[key]=serialize(value[key]);
+  }
+  return result;
+ }
+
+ return value;
+}
+
+window.downloadBackup=async function(){
+ if(!authorized||backupRunning)return;
+
+ const selected=[...document.querySelectorAll(".collection:checked")]
+  .map(item=>item.value);
+
+ if(selected.length===0){
+  alert("किमान एक Collection निवडा.");
+  return;
+ }
+
+ if(!confirm("निवडलेल्या Collections चा Backup डाउनलोड करायचा आहे?")){
+  return;
+ }
+
+ backupRunning=true;
+ const button=document.querySelector("button[onclick='downloadBackup()']");
+ button.disabled=true;
+ button.textContent="Backup सुरू आहे...";
+
+ try{
+  const backup={
+   application:"Digital Wani",
+   backupVersion:1,
+   backupDate:new Date().toISOString(),
+   projectId:"Digital Wani",
+   collections:{},
+   recordCounts:{}
+  };
+
+  let total=0;
+
+  for(let i=0;i<selected.length;i++){
+   const name=selected[i];
+
+   document.getElementById("progress").textContent=
+    "Backup सुरू: "+name+" ("+(i+1)+"/"+selected.length+")";
+
+   const snap=await getDocs(collection(db,name));
+
+   const records=[];
+
+   snap.forEach(item=>{
+    records.push({
+     id:item.id,
+     data:serialize(item.data())
+    });
+   });
+
+   backup.collections[name]=records;
+   backup.recordCounts[name]=records.length;
+   total+=records.length;
+  }
+
+  backup.totalRecords=total;
+
+  const json=JSON.stringify(backup,null,2);
+  const blob=new Blob([json],{
+   type:"application/json;charset=utf-8"
+  });
+
+  const url=URL.createObjectURL(blob);
+  const a=document.createElement("a");
+
+  const now=new Date();
+  const date=now.toISOString().replace(/[:.]/g,"-");
+
+  a.href=url;
+  a.download="Digital-Wani-Backup-"+date+".json";
+
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+
+  setTimeout(()=>URL.revokeObjectURL(url),2000);
+
+  const summary=selected.map(name=>
+   name+": "+backup.recordCounts[name]
+  ).join(" | ");
+
+  document.getElementById("lastBackup").textContent=
+   "Backup तारीख: "+now.toLocaleString("en-IN")+
+   " | एकूण नोंदी: "+total;
+
+  document.getElementById("progress").textContent=
+   "Backup तयार झाला. एकूण नोंदी: "+total;
+
+  status("Backup डाउनलोड सुरू झाला. फाइल सुरक्षित ठेवा.");
+
+ }catch(error){
+  console.error(error);
+  status("Backup तयार करताना त्रुटी: "+error.message);
+  document.getElementById("progress").textContent=
+   "Backup पूर्ण झाला नाही. पुन्हा प्रयत्न करा.";
+ }finally{
+  backupRunning=false;
+  button.disabled=false;
+  button.textContent="⬇ पूर्ण निवडलेला Backup डाउनलोड";
+ }
+};
+</script>
+
+</body>
+</html>
