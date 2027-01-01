@@ -3,60 +3,122 @@
 <html lang="mr">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>नागरिक Login - Digital Wani</title>
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Citizen Login | Digital Wani</title>
 <style>
-body{font-family:Arial;background:#eef4f8;margin:0;padding:20px}
-.box{max-width:420px;margin:40px auto;background:white;padding:25px;border-radius:15px;box-shadow:0 3px 15px #0002}
-h2{text-align:center;color:#075985}
-input{width:100%;padding:14px;margin:10px 0;box-sizing:border-box;border:1px solid #ccd5df;border-radius:8px}
-button{width:100%;padding:14px;background:#087eaa;color:white;border:0;border-radius:8px;font-size:16px}
-a{color:#087eaa}
+*{box-sizing:border-box}
+body{margin:0;font-family:Arial,sans-serif;background:#eff6ff;color:#172554}
+header{background:linear-gradient(135deg,#1e3a8a,#2563eb);color:white;text-align:center;padding:28px 15px}
+main{max-width:430px;margin:25px auto;padding:15px}
+.card{background:white;padding:25px;border-radius:20px;box-shadow:0 6px 22px #0002}
+h2{text-align:center}
+label{display:block;margin-top:15px;font-weight:bold}
+input{width:100%;padding:13px;margin-top:7px;border:1px solid #cbd5e1;border-radius:10px;font-size:16px}
+button,.btn{display:block;width:100%;padding:13px;margin-top:15px;border:0;border-radius:10px;font-size:16px;text-align:center;cursor:pointer;text-decoration:none}
+.login{background:#1d4ed8;color:white}
+.reset{background:#e2e8f0;color:#172554}
+.register{background:#15803d;color:white}
+#msg{margin-top:15px;line-height:1.5;overflow-wrap:anywhere}
 </style>
 </head>
 <body>
-<div class="box">
-<h2>👨‍👩‍👧 नागरिक Login</h2>
+
+<header>
+<h1>Digital Wani</h1>
+<p>आपला तालुका • आपली माणसं • आपला व्यवसाय</p>
+</header>
+
+<main>
+<div class="card">
+<h2>👤 नागरिक Login</h2>
+
 <form id="loginForm">
-<input id="email" type="email" placeholder="नोंदणी केलेला ई-मेल" required>
-<input id="password" type="password" placeholder="Password" required>
-<button type="submit">Login करा</button>
+<label for="email">Gmail / Email</label>
+<input type="email" id="email" required autocomplete="email">
+
+<label for="password">Password</label>
+<input type="password" id="password" required autocomplete="current-password">
+
+<button class="login" type="submit" id="loginBtn">🔐 Login करा</button>
 </form>
-<p style="text-align:center"><a href="#" id="forgot">Password विसरलात?</a></p>
-<p style="text-align:center">नवीन नागरिक? <a href="citizen-register.html">नोंदणी करा</a></p>
-<p style="text-align:center"><a href="index.html">मुख्य पेज</a></p>
-<p id="message"></p>
+
+<button class="reset" id="resetBtn">🔑 Forgot Password</button>
+
+<a class="btn register" href="citizen-register.html">
+📝 नवीन नागरिक नोंदणी
+</a>
+
+<div id="msg" role="status"></div>
 </div>
+</main>
+
 <script type="module">
-import {auth} from "./firebase-config.js";
-import {signInWithEmailAndPassword,sendPasswordResetEmail}
-from "https://www.gstatic.com/firebasejs/11.6.0/firebase-auth.js";
+import {auth,db} from "./firebase-config.js";
+import {
+  signInWithEmailAndPassword,
+  sendPasswordResetEmail,
+  signOut
+} from "https://www.gstatic.com/firebasejs/11.6.0/firebase-auth.js";
 
-const msg=document.getElementById("message");
+import {
+  doc,getDoc
+} from "https://www.gstatic.com/firebasejs/11.6.0/firebase-firestore.js";
 
-document.getElementById("loginForm").addEventListener("submit",async(e)=>{
-e.preventDefault();
-const email=document.getElementById("email").value.trim();
-const password=document.getElementById("password").value;
-try{
-await signInWithEmailAndPassword(auth,email,password);
-msg.textContent="Login यशस्वी! नागरिक खाते सुरू झाले.";
-}catch(error){
-msg.textContent="Login झाले नाही. ई-मेल आणि Password तपासा.";
+const el=id=>document.getElementById(id);
+
+function message(text,success=false){
+  el("msg").textContent=text;
+  el("msg").style.color=success?"green":"#b91c1c";
 }
+
+el("loginForm").addEventListener("submit",async e=>{
+  e.preventDefault();
+  el("loginBtn").disabled=true;
+  message("Login सुरू आहे...",true);
+
+  try{
+    const result=await signInWithEmailAndPassword(
+      auth,
+      el("email").value.trim(),
+      el("password").value
+    );
+
+    const profile=await getDoc(
+      doc(db,"citizens",result.user.uid)
+    );
+
+    if(!profile.exists()){
+      await signOut(auth);
+      message("नागरिक नोंदणी आढळली नाही.");
+      return;
+    }
+
+    location.replace("citizen-dashboard.html");
+
+  }catch(error){
+    console.error(error);
+    message("Login झाला नाही. Email आणि Password तपासा.");
+  }finally{
+    el("loginBtn").disabled=false;
+  }
 });
 
-document.getElementById("forgot").addEventListener("click",async(e)=>{
-e.preventDefault();
-const email=document.getElementById("email").value.trim();
-if(!email){msg.textContent="आधी ई-मेल टाका.";return;}
-try{
-await sendPasswordResetEmail(auth,email);
-msg.textContent="Password Reset लिंक ई-मेलवर पाठवली आहे.";
-}catch(error){
-msg.textContent="Reset लिंक पाठवता आली नाही. ई-मेल तपासा.";
-}
-});
+el("resetBtn").onclick=async()=>{
+  const email=el("email").value.trim();
+
+  if(!email || !el("email").checkValidity()){
+    message("आधी योग्य Email टाका.");
+    return;
+  }
+
+  try{
+    await sendPasswordResetEmail(auth,email);
+    message("Password reset साठी Email तपासा.",true);
+  }catch(error){
+    console.error(error);
+    message("Reset विनंती पूर्ण झाली नाही. पुन्हा प्रयत्न करा.");
+  }
+};
 </script>
 </body>
 </html>
