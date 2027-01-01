@@ -1,0 +1,191 @@
+<!DOCTYPE html>
+<html lang="mr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>शेतकरी अहवाल | Digital Wani</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;font-family:Arial,sans-serif;background:#f0fdf4;color:#173b25}
+header{background:linear-gradient(135deg,#14532d,#16a34a);color:white;text-align:center;padding:22px}
+main{max-width:950px;margin:auto;padding:15px}
+.card{background:white;padding:16px;border-radius:14px;margin:12px 0;box-shadow:0 3px 12px #0001}
+input,select,button{font:inherit;padding:11px;border-radius:8px;border:1px solid #cbd5e1;margin:5px 0}
+button{background:#15803d;color:white;border:0;cursor:pointer}
+.back{background:#475569}
+.stats{display:grid;grid-template-columns:repeat(2,1fr);gap:10px}
+.stat{background:#dcfce7;padding:15px;border-radius:12px}
+strong{display:block;font-size:23px;margin-top:6px}
+.red{color:#b91c1c}
+table{width:100%;border-collapse:collapse}
+th,td{padding:10px;border-bottom:1px solid #ddd;text-align:left}
+.scroll{overflow-x:auto}
+@media print{
+button,.filters{display:none}
+body{background:white}
+.card{box-shadow:none}
+}
+</style>
+</head>
+<body>
+<header>
+<h2>🌾 शेतकरी आर्थिक अहवाल</h2>
+Digital Wani
+</header>
+
+<main>
+<button class="back" onclick="location.href='farmer-dashboard.html'">← मागे</button>
+
+<div class="card filters">
+<label>महिना निवडा</label>
+<input type="month" id="month">
+<button id="all">सर्व महिने</button>
+<button id="print" disabled>🖨️ प्रिंट</button>
+</div>
+
+<p id="status">अहवाल लोड होत आहे...</p>
+
+<div class="stats">
+<div class="stat">एकूण विक्री<strong id="sales">₹0</strong></div>
+<div class="stat">एकूण खर्च<strong id="expense" class="red">₹0</strong></div>
+<div class="stat">मिळालेले पैसे<strong id="received">₹0</strong></div>
+<div class="stat">बाकी उधारी<strong id="due" class="red">₹0</strong></div>
+</div>
+
+<div class="card">
+<h3>विक्री − खर्च</h3>
+<strong id="difference">₹0</strong>
+<small>हा नोंदवलेल्या विक्री व खर्चातील फरक आहे; निव्वळ नफा नाही.</small>
+</div>
+
+<div class="card">
+<h3>🌱 पिकानुसार अहवाल</h3>
+<div class="scroll">
+<table>
+<thead>
+<tr>
+<th>पीक</th><th>विक्री</th><th>खर्च</th><th>फरक</th>
+</tr>
+</thead>
+<tbody id="cropRows"></tbody>
+</table>
+</div>
+</div>
+
+<div class="card">
+<h3>खर्च प्रकारानुसार</h3>
+<div id="categories"></div>
+</div>
+</main>
+
+<script type="module">
+import {auth,db} from "./firebase-config.js";
+import {onAuthStateChanged} from "https://www.gstatic.com/firebasejs/11.6.0/firebase-auth.js";
+import {doc,getDoc,collection,query,where,getDocs} from "https://www.gstatic.com/firebasejs/11.6.0/firebase-firestore.js";
+
+const $=id=>document.getElementById(id);
+const money=n=>"₹"+Number(n||0).toLocaleString("en-IN",{
+maximumFractionDigits:2
+});
+const num=n=>Number(n)||0;
+let bills=[],expenses=[];
+
+const now=new Date();
+$("month").value=now.getFullYear()+"-"+
+String(now.getMonth()+1).padStart(2,"0");
+
+function render(){
+const month=$("month").value;
+const filter=x=>!month||String(x.date||"").startsWith(month);
+const b=bills.filter(filter);
+const e=expenses.filter(filter);
+
+const sales=b.reduce((s,x)=>s+num(x.total),0);
+const received=b.reduce((s,x)=>s+num(x.received),0);
+const due=b.reduce((s,x)=>s+num(x.balance),0);
+const expense=e.reduce((s,x)=>s+num(x.amount),0);
+
+$("sales").textContent=money(sales);
+$("received").textContent=money(received);
+$("due").textContent=money(due);
+$("expense").textContent=money(expense);
+$("difference").textContent=money(sales-expense);
+
+const crops=new Map();
+function cropRow(name){
+name=String(name||"इतर").trim()||"इतर";
+if(!crops.has(name))crops.set(name,{sales:0,expense:0});
+return crops.get(name);
+}
+for(const x of b)cropRow(x.crop).sales+=num(x.total);
+for(const x of e)cropRow(x.crop).expense+=num(x.amount);
+
+$("cropRows").replaceChildren();
+for(const [name,v] of crops){
+const tr=document.createElement("tr");
+for(const value of [
+name,money(v.sales),money(v.expense),
+money(v.sales-v.expense)
+]){
+const td=document.createElement("td");
+td.textContent=value;
+tr.append(td);
+}
+$("cropRows").append(tr);
+}
+
+const cats=new Map();
+for(const x of e){
+const key=x.category||"इतर";
+cats.set(key,(cats.get(key)||0)+num(x.amount));
+}
+$("categories").replaceChildren();
+for(const [name,amount] of cats){
+const p=document.createElement("p");
+p.textContent=name+" : "+money(amount);
+$("categories").append(p);
+}
+if(!cats.size)$("categories").textContent="खर्चाची नोंद नाही.";
+$("status").textContent=
+"विक्री बिले: "+b.length+" | खर्च नोंदी: "+e.length;
+}
+
+$("month").onchange=render;
+$("all").onclick=()=>{
+$("month").value="";
+render();
+};
+$("print").onclick=()=>window.print();
+
+onAuthStateChanged(auth,async user=>{
+$("print").disabled=true;
+bills=[];
+expenses=[];
+if(!user){
+$("status").textContent="शेतकरी लॉगिन आवश्यक आहे.";
+return;
+}
+try{
+const p=await getDoc(doc(db,"farmers",user.uid));
+if(!p.exists()||p.data().approval!=="approved"||
+p.data().membership!=="active"){
+$("status").textContent="सदस्यत्व सक्रिय असणे आवश्यक आहे.";
+return;
+}
+const [bs,es]=await Promise.all([
+getDocs(query(collection(db,"farmerBills"),
+where("farmerId","==",user.uid))),
+getDocs(query(collection(db,"farmerExpenses"),
+where("farmerId","==",user.uid)))
+]);
+bills=bs.docs.map(d=>d.data());
+expenses=es.docs.map(d=>d.data());
+render();
+$("print").disabled=false;
+}catch(e){
+$("status").textContent="अहवाल लोड झाला नाही: "+e.message;
+}
+});
+</script>
+</body>
+</html>
