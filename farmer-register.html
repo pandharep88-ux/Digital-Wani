@@ -1,0 +1,140 @@
+<!DOCTYPE html>
+<html lang="mr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>शेतकरी नोंदणी | Digital Wani</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;font-family:Arial,sans-serif;background:#eef7ed;color:#173b24}
+header{background:#176b35;color:white;text-align:center;padding:22px}
+header h1{margin:0;font-size:28px}
+header p{margin:8px 0 0}
+.container{max-width:600px;margin:20px auto;padding:15px}
+form{background:white;padding:22px;border-radius:18px;
+box-shadow:0 5px 20px #0002}
+h2{text-align:center;color:#176b35}
+label{display:block;margin:14px 0 5px;font-weight:bold}
+input,textarea,select{
+width:100%;padding:12px;border:1px solid #bbb;
+border-radius:8px;font-size:16px
+}
+button{width:100%;padding:14px;margin-top:16px;
+background:#176b35;color:white;border:0;border-radius:10px;
+font-size:18px;cursor:pointer}
+button:disabled{opacity:.6}
+.fee{background:#e0f2d9;padding:15px;border-radius:10px;
+text-align:center;margin:15px 0;font-weight:bold}
+#message{text-align:center;margin-top:15px}
+a{color:#176b35}
+</style>
+</head>
+<body>
+
+<header>
+<h1>🌾 Digital Wani</h1>
+<p>आपला तालुका • आपली माणसं • आपला व्यवसाय</p>
+</header>
+
+<div class="container">
+<form id="farmerForm">
+
+<h2>शेतकरी नोंदणी</h2>
+
+<div class="fee">
+सदस्यत्व फी ₹149 / 6 महिने
+</div>
+
+<label>पूर्ण नाव</label>
+<input id="name" required>
+
+<label>मोबाईल नंबर</label>
+<input id="mobile" type="tel" pattern="[0-9]{10}"
+maxlength="10" required>
+
+<label>गावाचे नाव</label>
+<input id="village" required>
+
+<label>तालुका</label>
+<input id="taluka" value="वणी" required>
+
+<label>जिल्हा</label>
+<input id="district" value="यवतमाळ" required>
+
+<label>शेती क्षेत्रफळ (एकर)</label>
+<input id="area" type="number" min="0" step="0.01" required>
+
+<label>पत्ता</label>
+<textarea id="address" rows="3" required></textarea>
+
+<label>ई-मेल</label>
+<input id="email" type="email" required>
+
+<label>पासवर्ड</label>
+<input id="password" type="password" minlength="6" required>
+
+<button type="submit" id="submitBtn">नोंदणी करा</button>
+
+<div id="message" role="status"></div>
+</form>
+</div>
+
+<script type="module">
+import {auth, db} from "./firebase-config.js";
+
+import {
+createUserWithEmailAndPassword
+} from "https://www.gstatic.com/firebasejs/11.6.0/firebase-auth.js";
+
+import {
+doc, setDoc, serverTimestamp
+} from "https://www.gstatic.com/firebasejs/11.6.0/firebase-firestore.js";
+
+const form = document.getElementById("farmerForm");
+const message = document.getElementById("message");
+const btn = document.getElementById("submitBtn");
+
+const val = id => document.getElementById(id).value.trim();
+
+form.addEventListener("submit", async e => {
+e.preventDefault();
+btn.disabled = true;
+message.textContent = "नोंदणी सुरू आहे...";
+
+try {
+const user = auth.currentUser ||
+(await createUserWithEmailAndPassword(
+auth, val("email"), val("password")
+)).user;
+
+await setDoc(doc(db, "farmers", user.uid), {
+name: val("name"),
+mobile: val("mobile"),
+village: val("village"),
+taluka: val("taluka"),
+district: val("district"),
+area: Number(val("area")),
+address: val("address"),
+email: user.email,
+role: "farmer",
+approval: "pending",
+membership: "pending",
+plannedFee: 149,
+durationMonths: 6,
+createdAt: serverTimestamp()
+});
+
+message.textContent =
+"नोंदणी झाली. Admin Approval बाकी आहे.";
+form.querySelectorAll("input,textarea,button")
+.forEach(el => el.disabled = true);
+
+} catch(error) {
+message.textContent = "नोंदणी पूर्ण झाली नाही: " + error.message;
+btn.disabled = false;
+}
+});
+</script>
+
+</body>
+</html>
