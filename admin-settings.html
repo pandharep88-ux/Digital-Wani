@@ -1,0 +1,261 @@
+
+<!DOCTYPE html>
+<html lang="mr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Digital Wani - Admin Settings</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;font-family:Arial,sans-serif;background:#f1f5f9;color:#172033}
+header{background:linear-gradient(135deg,#123b72,#087e8b);color:white;padding:22px 16px}
+header h2{margin:0 0 6px}
+header p{margin:0}
+.container{max-width:850px;margin:22px auto;padding:0 14px}
+.card{background:white;padding:20px;border-radius:14px;margin-bottom:16px;box-shadow:0 2px 10px #0001}
+h3{margin-top:0;color:#075985}
+label{display:block;font-weight:bold;margin:13px 0 6px}
+input,textarea{width:100%;padding:12px;border:1px solid #cbd5e1;border-radius:8px;font-size:15px}
+textarea{min-height:75px;resize:vertical}
+button{padding:12px 17px;border:0;border-radius:9px;background:#087e8b;color:white;font-weight:bold;cursor:pointer;margin:5px 5px 5px 0}
+.secondary{background:#334155}
+.fees{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.notice{background:#e0f2fe;padding:12px;border-radius:9px;font-size:14px}
+#status{padding:12px;border-radius:8px;margin-bottom:12px;background:#e0f2fe}
+@media(max-width:550px){.fees{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+
+<header>
+<h2>⚙️ Digital Wani - Admin Settings</h2>
+<p>अ‍ॅपची माहिती आणि व्यवस्थापन</p>
+</header>
+
+<div class="container">
+
+<div id="status">सेटिंग लोड होत आहे...</div>
+
+<div class="card">
+<h3>🏢 अ‍ॅप माहिती</h3>
+
+<label>अ‍ॅपचे नाव</label>
+<input id="appName" value="Digital Wani">
+
+<label>ब्रीदवाक्य</label>
+<input id="tagline" value="आपला तालुका • आपली माणसं • आपला व्यवसाय">
+
+<label>संपर्क मोबाईल</label>
+<input id="mobile" placeholder="संपर्क क्रमांक">
+
+<label>WhatsApp क्रमांक</label>
+<input id="whatsapp" placeholder="WhatsApp क्रमांक">
+
+<label>तालुका</label>
+<input id="taluka" value="वणी">
+
+<label>जिल्हा</label>
+<input id="district" value="यवतमाळ">
+
+<label>अ‍ॅपबद्दल माहिती</label>
+<textarea id="about" placeholder="Digital Wani बद्दल माहिती"></textarea>
+
+<button onclick="saveGeneral()">माहिती सेव्ह करा</button>
+</div>
+
+<div class="card">
+<h3>💰 सदस्यत्व फी माहिती</h3>
+<div class="notice">
+ही फी माहिती दाखवण्यासाठी आहे. येथे बदल केल्याने नोंदणी किंवा पेमेंट प्रणालीतील फी आपोआप बदलणार नाही.
+</div>
+
+<div class="fees">
+<div>
+<label>नागरिक फी (₹ / वर्ष)</label>
+<input id="citizenFee" type="number" min="0" value="49">
+</div>
+<div>
+<label>दुकानदार फी (₹ / महिना)</label>
+<input id="shopkeeperFee" type="number" min="0" value="149">
+</div>
+<div>
+<label>शेतकरी फी (₹ / 6 महिने)</label>
+<input id="farmerFee" type="number" min="0" value="149">
+</div>
+<div>
+<label>व्यावसायिक फी (₹ / 3 महिने)</label>
+<input id="professionalFee" type="number" min="0" value="149">
+</div>
+<div>
+<label>मजूर फी (₹ / 3 महिने)</label>
+<input id="workerFee" type="number" min="0" value="149">
+</div>
+</div>
+
+<button onclick="saveFees()">फी माहिती सेव्ह करा</button>
+</div>
+
+<div class="card">
+<h3>📢 अ‍ॅप सूचना</h3>
+
+<label>सूचना शीर्षक</label>
+<input id="noticeTitle" placeholder="उदा. महत्त्वाची सूचना">
+
+<label>सूचना मजकूर</label>
+<textarea id="noticeText" placeholder="सर्व नागरिकांसाठी सूचना लिहा"></textarea>
+
+<label>
+<input id="noticeActive" type="checkbox" style="width:auto">
+ सूचना चालू ठेवा
+</label>
+
+<button onclick="saveNotice()">सूचना सेव्ह करा</button>
+</div>
+
+<div class="card">
+<h3>🛠️ अ‍ॅप व्यवस्थापन</h3>
+<p>येथून अ‍ॅपची माहिती पाहता येईल.</p>
+<button class="secondary" onclick="location.href='admin-dashboard.html'">⬅ Dashboard</button>
+<button class="secondary" onclick="location.href='admin-reports.html'">📊 Reports</button>
+</div>
+
+</div>
+
+<script type="module">
+import {auth,db} from "./firebase-config.js";
+import {onAuthStateChanged} from "https://www.gstatic.com/firebasejs/11.6.0/firebase-auth.js";
+import {
+ doc,getDoc,setDoc,serverTimestamp
+} from "https://www.gstatic.com/firebasejs/11.6.0/firebase-firestore.js";
+
+let allowed=false;
+const settingsRef=doc(db,"appSettings","main");
+
+function status(msg){
+ document.getElementById("status").textContent=msg;
+}
+
+function value(id){
+ return document.getElementById(id).value.trim();
+}
+
+onAuthStateChanged(auth,async user=>{
+ if(!user){
+  location.href="admin-login.html";
+  return;
+ }
+ try{
+  const snap=await getDoc(doc(db,"admins",user.uid));
+  if(!snap.exists() || snap.data().active!==true){
+   await auth.signOut();
+   location.href="admin-login.html";
+   return;
+  }
+  allowed=true;
+  await loadSettings();
+ }catch(e){
+  status("Admin तपासणी त्रुटी: "+e.message);
+ }
+});
+
+async function loadSettings(){
+ try{
+  const snap=await getDoc(settingsRef);
+  if(!snap.exists()){
+   status("नवीन सेटिंग भरण्यास तयार.");
+   return;
+  }
+
+  const d=snap.data();
+  const g=d.general||{};
+  const f=d.fees||{};
+  const n=d.notice||{};
+
+  document.getElementById("appName").value=g.appName||"Digital Wani";
+  document.getElementById("tagline").value=g.tagline||"आपला तालुका • आपली माणसं • आपला व्यवसाय";
+  document.getElementById("mobile").value=g.mobile||"";
+  document.getElementById("whatsapp").value=g.whatsapp||"";
+  document.getElementById("taluka").value=g.taluka||"वणी";
+  document.getElementById("district").value=g.district||"यवतमाळ";
+  document.getElementById("about").value=g.about||"";
+
+  document.getElementById("citizenFee").value=f.citizen??49;
+  document.getElementById("shopkeeperFee").value=f.shopkeeper??149;
+  document.getElementById("farmerFee").value=f.farmer??149;
+  document.getElementById("professionalFee").value=f.professional??149;
+  document.getElementById("workerFee").value=f.worker??149;
+
+  document.getElementById("noticeTitle").value=n.title||"";
+  document.getElementById("noticeText").value=n.text||"";
+  document.getElementById("noticeActive").checked=n.active===true;
+
+  status("सेटिंग लोड झाली.");
+ }catch(e){
+  status("सेटिंग लोड त्रुटी: "+e.message);
+ }
+}
+
+window.saveGeneral=async function(){
+ if(!allowed)return;
+ try{
+  await setDoc(settingsRef,{
+   general:{
+    appName:value("appName"),
+    tagline:value("tagline"),
+    mobile:value("mobile"),
+    whatsapp:value("whatsapp"),
+    taluka:value("taluka"),
+    district:value("district"),
+    about:value("about")
+   },
+   updatedAt:serverTimestamp()
+  },{merge:true});
+  status("अ‍ॅप माहिती सेव्ह झाली.");
+ }catch(e){status("सेव्ह त्रुटी: "+e.message);}
+};
+
+window.saveFees=async function(){
+ if(!allowed)return;
+
+ const ids=["citizenFee","shopkeeperFee","farmerFee","professionalFee","workerFee"];
+ const vals=ids.map(id=>Number(document.getElementById(id).value));
+
+ if(vals.some(v=>!Number.isFinite(v)||v<0)){
+  alert("कृपया योग्य फी भरा.");
+  return;
+ }
+
+ if(!confirm("फी माहिती सेव्ह करायची आहे?"))return;
+
+ try{
+  await setDoc(settingsRef,{
+   fees:{
+    citizen:vals[0],
+    shopkeeper:vals[1],
+    farmer:vals[2],
+    professional:vals[3],
+    worker:vals[4]
+   },
+   updatedAt:serverTimestamp()
+  },{merge:true});
+  status("फी माहिती सेव्ह झाली.");
+ }catch(e){status("सेव्ह त्रुटी: "+e.message);}
+};
+
+window.saveNotice=async function(){
+ if(!allowed)return;
+ try{
+  await setDoc(settingsRef,{
+   notice:{
+    title:value("noticeTitle"),
+    text:value("noticeText"),
+    active:document.getElementById("noticeActive").checked
+   },
+   updatedAt:serverTimestamp()
+  },{merge:true});
+  status("सूचना सेव्ह झाली.");
+ }catch(e){status("सेव्ह त्रुटी: "+e.message);}
+};
+</script>
+</body>
+</html>
