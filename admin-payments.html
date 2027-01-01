@@ -1,0 +1,231 @@
+
+<!DOCTYPE html>
+<html lang="mr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>फी व पेमेंट | Digital Wani</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;font-family:Arial,sans-serif;background:#f1f5f9;color:#172554}
+header{background:linear-gradient(120deg,#063970,#087e8b);color:white;padding:20px}
+header h2{margin:0 0 12px}
+button,input,select{padding:11px;border-radius:8px;border:1px solid #cbd5e1}
+button{cursor:pointer}
+.back{background:white;color:#075985;border:0}
+main{max-width:1100px;margin:auto;padding:16px}
+.stats{display:grid;grid-template-columns:repeat(2,1fr);gap:10px}
+.stat,.card{background:white;padding:15px;border-radius:12px;box-shadow:0 2px 8px #0000000b}
+.stat strong{font-size:23px;color:#075985}
+.stat p{margin:5px 0;color:#64748b}
+.filters{display:grid;gap:10px;margin:18px 0}
+input,select{width:100%;background:white}
+.card{margin-bottom:12px;overflow-wrap:anywhere}
+.card h3{margin:0 0 10px;color:#075985}
+.details{line-height:1.8;font-size:14px}
+.badge{display:inline-block;padding:5px 9px;border-radius:6px;background:#fef3c7;color:#92400e;font-weight:bold}
+.note{background:#fff7ed;color:#9a3412;padding:13px;border-radius:9px;margin:15px 0;font-size:13px}
+@media(min-width:650px){
+.stats{grid-template-columns:repeat(4,1fr)}
+.filters{grid-template-columns:2fr 1fr}
+}
+</style>
+</head>
+<body>
+
+<header>
+<h2>💰 Digital Wani - फी व पेमेंट</h2>
+<button class="back" onclick="location.href='admin-dashboard.html'">← Dashboard</button>
+</header>
+
+<main>
+<h3>📊 फी अहवाल</h3>
+<div class="stats">
+<div class="stat"><strong id="totalMembers">—</strong><p>एकूण सदस्य</p></div>
+<div class="stat"><strong id="totalFee">—</strong><p>नियोजित एकूण फी</p></div>
+<div class="stat"><strong id="paidMembers">—</strong><p>Paid सदस्य</p></div>
+<div class="stat"><strong id="pendingMembers">—</strong><p>Pending सदस्य</p></div>
+</div>
+
+<div class="note">
+<strong>महत्त्वाचे:</strong> खालील रक्कम ही नोंदणीवेळी ठरवलेली नियोजित फी आहे. ती प्रत्यक्ष जमा झालेली रक्कम नाही. पेमेंट गेटवे आणि पडताळणी पुढील टप्प्यात जोडली जाईल.
+</div>
+
+<h3>🔎 सदस्य पेमेंट माहिती</h3>
+<div class="filters">
+<input id="search" placeholder="नाव / मोबाईल / गाव शोधा">
+<select id="type">
+<option value="all">सर्व सदस्य प्रकार</option>
+<option value="shopkeepers">दुकानदार</option>
+<option value="farmers">शेतकरी</option>
+<option value="professionals">व्यावसायिक</option>
+<option value="workers">मजूर</option>
+<option value="citizens">नागरिक</option>
+</select>
+</div>
+
+<div id="message" class="card">माहिती लोड होत आहे...</div>
+<div id="list"></div>
+</main>
+
+<script type="module">
+import {auth,db} from "./firebase-config.js";
+import {onAuthStateChanged,signOut}
+from "https://www.gstatic.com/firebasejs/11.6.0/firebase-auth.js";
+import {doc,getDoc,collection,getDocs}
+from "https://www.gstatic.com/firebasejs/11.6.0/firebase-firestore.js";
+
+const categories=[
+ {id:"citizens",name:"नागरिक"},
+ {id:"shopkeepers",name:"दुकानदार"},
+ {id:"farmers",name:"शेतकरी"},
+ {id:"professionals",name:"व्यावसायिक"},
+ {id:"workers",name:"मजूर"}
+];
+
+let members=[];
+let verifiedAdmin=false;
+
+const list=document.getElementById("list");
+const message=document.getElementById("message");
+const search=document.getElementById("search");
+const type=document.getElementById("type");
+
+function add(parent,tag,text){
+ const el=document.createElement(tag);
+ el.textContent=text;
+ parent.appendChild(el);
+ return el;
+}
+
+onAuthStateChanged(auth,async(user)=>{
+ if(!user){
+  location.replace("admin-login.html");
+  return;
+ }
+ try{
+  const admin=await getDoc(doc(db,"admins",user.uid));
+  if(!admin.exists() || admin.data().active!==true){
+   await signOut(auth);
+   location.replace("admin-login.html");
+   return;
+  }
+  verifiedAdmin=true;
+  await loadData();
+ }catch(error){
+  console.error(error);
+  message.textContent="Admin तपासणी अयशस्वी.";
+ }
+});
+
+async function loadData(){
+ members=[];
+ let errors=[];
+
+ for(const cat of categories){
+  try{
+   const snap=await getDocs(collection(db,cat.id));
+   snap.forEach(item=>{
+    const data=item.data();
+    members.push({
+     id:item.id,
+     category:cat.id,
+     categoryName:cat.name,
+     ...data
+    });
+   });
+  }catch(error){
+   console.error(cat.id,error);
+   errors.push(cat.name);
+  }
+ }
+
+ const total=members.length;
+ const feeTotal=members.reduce((sum,m)=>sum+
+  (Number(m.plannedFee)||0),0);
+
+ const paid=members.filter(m=>m.membership==="active" ||
+  m.paymentStatus==="paid").length;
+
+ document.getElementById("totalMembers").textContent=total;
+ document.getElementById("totalFee").textContent="₹"+feeTotal;
+ document.getElementById("paidMembers").textContent=paid;
+ document.getElementById("pendingMembers").textContent=total-paid;
+
+ if(errors.length){
+  message.textContent="काही माहिती वाचता आली नाही: "+errors.join(", ")+". Firestore Rules तपासा.";
+ }else{
+  message.textContent="सर्व सदस्यांची माहिती लोड झाली.";
+ }
+
+ render();
+}
+
+function render(){
+ list.replaceChildren();
+
+ const term=search.value.trim().toLowerCase();
+ const selected=type.value;
+
+ const filtered=members.filter(m=>{
+  const text=[
+   m.name,m.mobile,m.village,m.email,m.shopName,
+   m.businessName,m.profession,m.workType
+  ].join(" ").toLowerCase();
+
+  return text.includes(term) &&
+   (selected==="all" || m.category===selected);
+ });
+
+ add(message,"span"," एकूण दाखवलेले सदस्य: "+filtered.length);
+
+ if(!filtered.length){
+  add(list,"p","सदस्य सापडले नाहीत.");
+  return;
+ }
+
+ filtered.forEach(m=>{
+  const card=document.createElement("div");
+  card.className="card";
+
+  add(card,"h3",(m.name||"नाव उपलब्ध नाही")+" - "+m.categoryName);
+
+  const details=document.createElement("div");
+  details.className="details";
+
+  const rows=[
+   ["मोबाईल",m.mobile],
+   ["गाव",m.village],
+   ["ई-मेल",m.email],
+   ["नियोजित फी",m.plannedFee===undefined?"माहिती नाही":"₹"+m.plannedFee],
+   ["कालावधी",m.durationMonths===undefined?"माहिती नाही":m.durationMonths+" महिने"],
+   ["मंजुरी",m.approval||"लागू नाही"],
+   ["सभासदत्व",m.membership||"माहिती नाही"],
+   ["पेमेंट स्थिती",m.paymentStatus||"नोंद उपलब्ध नाही"]
+  ];
+
+  rows.forEach(([label,value])=>{
+   const p=document.createElement("div");
+   const b=document.createElement("strong");
+   b.textContent=label+": ";
+   p.append(b,document.createTextNode(String(value)));
+   details.appendChild(p);
+  });
+
+  card.appendChild(details);
+
+  const status=document.createElement("p");
+  status.className="badge";
+  status.textContent=(m.paymentStatus==="paid" ||
+   m.membership==="active")?"Paid / Active":"Pending / पडताळणी बाकी";
+  card.appendChild(status);
+
+  list.appendChild(card);
+ });
+}
+
+search.addEventListener("input",render);
+type.addEventListener("change",render);
+</script>
+</body>
+</html>
