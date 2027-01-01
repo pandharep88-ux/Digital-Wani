@@ -1,0 +1,186 @@
+<!DOCTYPE html>
+<html lang="mr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>शेतकरी खर्च | Digital Wani</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;font-family:Arial,sans-serif;background:#f0fdf4;color:#173b25}
+header{background:linear-gradient(135deg,#14532d,#16a34a);color:white;padding:22px;text-align:center}
+main{max-width:850px;margin:auto;padding:15px}
+.card{background:white;padding:18px;border-radius:15px;margin:12px 0;box-shadow:0 3px 12px #0001}
+label{display:block;margin-top:12px;font-weight:bold}
+input,select,textarea,button{font:inherit;padding:11px;border-radius:8px}
+input,select,textarea{width:100%;border:1px solid #94a3b8;margin-top:5px}
+button{background:#15803d;color:white;border:0;cursor:pointer;margin:5px 0}
+.back{background:#475569}
+.total{background:#dcfce7;padding:15px;border-radius:12px;text-align:center}
+#sum{font-size:25px;font-weight:bold}
+#status{color:#92400e}
+.entry{border-bottom:1px solid #ddd;padding:12px 0}
+</style>
+</head>
+<body>
+<header>
+<h2>🌾 शेतकरी खर्च नोंद</h2>
+Digital Wani
+</header>
+
+<main>
+<button class="back" onclick="location.href='farmer-dashboard.html'">← मागे</button>
+
+<div class="card">
+<h3>नवीन खर्च</h3>
+<form id="expenseForm">
+<label>खर्च प्रकार</label>
+<select id="category" required>
+<option value="">निवडा</option>
+<option>बियाणे</option>
+<option>खते</option>
+<option>औषध फवारणी</option>
+<option>ट्रॅक्टर</option>
+<option>मजुरी</option>
+<option>वाहतूक</option>
+<option>इतर</option>
+</select>
+
+<label>पीक नाव</label>
+<input id="crop" placeholder="उदा. कापूस, सोयाबीन" required>
+
+<label>रक्कम ₹</label>
+<input id="amount" type="number" min="1" step="0.01" required>
+
+<label>तारीख</label>
+<input id="date" type="date" required>
+
+<label>पेमेंट पद्धत</label>
+<select id="method">
+<option>Cash</option>
+<option>UPI</option>
+<option>Bank</option>
+</select>
+
+<label>तपशील</label>
+<textarea id="details" placeholder="खर्चाची माहिती"></textarea>
+
+<button id="save" type="submit" disabled>💾 खर्च सेव्ह करा</button>
+</form>
+<p id="status">लोड होत आहे...</p>
+</div>
+
+<div class="card">
+<h3>📊 महिन्यानुसार खर्च</h3>
+<input type="month" id="month">
+<div class="total">
+एकूण खर्च
+<div id="sum">₹0</div>
+</div>
+<div id="history"></div>
+</div>
+</main>
+
+<script type="module">
+import {auth,db} from "./firebase-config.js";
+import {onAuthStateChanged} from "https://www.gstatic.com/firebasejs/11.6.0/firebase-auth.js";
+import {doc,getDoc,collection,query,where,getDocs,addDoc,serverTimestamp} from "https://www.gstatic.com/firebasejs/11.6.0/firebase-firestore.js";
+
+const $=id=>document.getElementById(id);
+let uid=null;
+let expenses=[];
+
+const now=new Date();
+const today=now.getFullYear()+"-"+
+String(now.getMonth()+1).padStart(2,"0")+"-"+
+String(now.getDate()).padStart(2,"0");
+
+$("date").value=today;
+$("month").value=today.slice(0,7);
+
+const money=n=>"₹"+Number(n||0).toLocaleString("en-IN");
+
+function render(){
+const rows=expenses.filter(x=>
+!$("month").value||x.date?.startsWith($("month").value));
+$("sum").textContent=money(rows.reduce((s,x)=>s+Number(x.amount||0),0));
+$("history").replaceChildren();
+
+rows.sort((a,b)=>b.date.localeCompare(a.date));
+
+for(const x of rows){
+const div=document.createElement("div");
+div.className="entry";
+div.textContent=x.date+" | "+x.category+" | "+x.crop+
+" | "+money(x.amount)+" | "+x.method+
+(x.details?" | "+x.details:"");
+$("history").append(div);
+}
+if(!rows.length)$("history").textContent="खर्च उपलब्ध नाही.";
+}
+
+async function load(){
+const snap=await getDocs(query(
+collection(db,"farmerExpenses"),
+where("farmerId","==",uid)
+));
+expenses=snap.docs.map(d=>d.data());
+render();
+}
+
+onAuthStateChanged(auth,async user=>{
+uid=null;
+$("save").disabled=true;
+try{
+if(!user){
+$("status").textContent="शेतकरी लॉगिन आवश्यक आहे.";
+return;
+}
+const p=await getDoc(doc(db,"farmers",user.uid));
+if(!p.exists()||p.data().approval!=="approved"||
+p.data().membership!=="active"){
+$("status").textContent="सदस्यत्व सक्रिय असणे आवश्यक आहे.";
+return;
+}
+uid=user.uid;
+await load();
+$("save").disabled=false;
+$("status").textContent="";
+}catch(e){
+$("status").textContent="त्रुटी: "+e.message;
+}
+});
+
+$("month").onchange=render;
+
+$("expenseForm").onsubmit=async e=>{
+e.preventDefault();
+if(!uid)return;
+$("save").disabled=true;
+try{
+const data={
+farmerId:uid,
+category:$("category").value,
+crop:$("crop").value.trim(),
+amount:Number($("amount").value),
+date:$("date").value,
+method:$("method").value,
+details:$("details").value.trim(),
+createdAt:serverTimestamp()
+};
+if(!data.crop||data.amount<=0)throw Error("माहिती तपासा.");
+await addDoc(collection(db,"farmerExpenses"),data);
+$("expenseForm").reset();
+$("date").value=today;
+$("month").value=data.date.slice(0,7);
+$("status").textContent="खर्च सेव्ह झाला.";
+try{await load();}
+catch(e){$("status").textContent="खर्च सेव्ह झाला, पण यादी लोड झाली नाही: "+e.message;}
+}catch(e){
+$("status").textContent="खर्च सेव्ह झाला नाही: "+e.message;
+}finally{
+$("save").disabled=false;
+}
+};
+</script>
+</body>
+</html>
