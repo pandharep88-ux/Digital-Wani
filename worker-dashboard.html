@@ -1,0 +1,147 @@
+<!DOCTYPE html>
+<html lang="mr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#7c2d12">
+<title>मजूर डॅशबोर्ड | Digital Wani</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;font-family:Arial,sans-serif;background:#fff7ed;color:#431407}
+header{background:linear-gradient(135deg,#7c2d12,#ea580c);color:white;text-align:center;padding:25px 15px}
+header h2{margin:0 0 8px}
+main{max-width:950px;margin:auto;padding:16px}
+.card{background:white;padding:18px;border-radius:15px;margin:13px 0;box-shadow:0 3px 12px #0001}
+.grid{display:grid;grid-template-columns:repeat(2,1fr);gap:12px}
+.tile{background:white;border:1px solid #fed7aa;border-radius:14px;padding:20px 12px;text-align:center;text-decoration:none;color:#9a3412;box-shadow:0 3px 10px #0001}
+.tile span{font-size:30px;display:block;margin-bottom:9px}
+.tile b{font-size:15px}
+button{background:#b91c1c;color:white;border:0;padding:12px 18px;border-radius:9px;font-size:15px;cursor:pointer}
+button:disabled{opacity:.6}
+#status{color:#92400e}
+footer{text-align:center;color:#64748b;padding:20px}
+@media(min-width:650px){.grid{grid-template-columns:repeat(3,1fr)}}
+</style>
+</head>
+<body>
+
+<header>
+<h2>👷 Digital Wani</h2>
+<p>मजूर डॅशबोर्ड</p>
+</header>
+
+<main>
+<div class="card">
+<h3 id="greeting">नमस्कार!</h3>
+<p id="workInfo">तुमची माहिती लोड होत आहे...</p>
+<p id="membership">सदस्यत्व तपासत आहे...</p>
+<p id="status">कृपया थांबा...</p>
+</div>
+
+<div class="grid">
+<a class="tile" href="worker-profile.html">
+<span>👤</span><b>माझे प्रोफाइल</b>
+</a>
+
+<a class="tile" href="worker-available-jobs.html">
+<span>🔎</span><b>उपलब्ध कामे</b>
+</a>
+
+<a class="tile" href="worker-my-jobs.html">
+<span>📋</span><b>माझी कामे</b>
+</a>
+
+<a class="tile" href="worker-wage-record.html">
+<span>📅</span><b>कामाचे दिवस व मजुरी</b>
+</a>
+
+<a class="tile" href="worker-payment-history.html">
+<span>💰</span><b>मिळालेली मजुरी</b>
+</a>
+
+<a class="tile" href="worker-profile.html">
+<span>💳</span><b>सदस्यत्व माहिती</b>
+</a>
+</div>
+
+<div class="card">
+<button id="logout">लॉगआउट</button>
+</div>
+</main>
+
+<footer>Digital Wani | आपला तालुका • आपली माणसं • आपला व्यवसाय</footer>
+
+<script type="module">
+import {auth,db} from "./firebase-config.js";
+import {onAuthStateChanged,signOut} from "https://www.gstatic.com/firebasejs/11.6.0/firebase-auth.js";
+import {doc,getDoc} from "https://www.gstatic.com/firebasejs/11.6.0/firebase-firestore.js";
+
+const $=id=>document.getElementById(id);
+let currentUser=null;
+
+onAuthStateChanged(auth,async user=>{
+currentUser=user;
+
+if(!user){
+location.href="worker-login.html";
+return;
+}
+
+try{
+const snap=await getDoc(doc(db,"workers",user.uid));
+
+if(!snap.exists()||snap.data().role!=="worker"){
+$("status").textContent="मजूर खाते सापडले नाही.";
+return;
+}
+
+const p=snap.data();
+
+$("greeting").textContent="नमस्कार, "+(p.name||"मजूर")+"!";
+$("workInfo").textContent="कामाचा प्रकार: "+(p.workType||"—")+
+" | गाव: "+(p.village||"—");
+
+const approval={
+pending:"मंजुरी प्रलंबित",
+approved:"मंजूर",
+rejected:"नामंजूर"
+};
+
+const membership={
+pending:"प्रलंबित",
+active:"सक्रिय",
+expired:"मुदत संपली"
+};
+
+const a=approval[p.approval]||p.approval||"—";
+const m=membership[p.membership]||p.membership||"—";
+
+$("membership").textContent="मंजुरी: "+a+" | सदस्यत्व: "+m;
+
+if(p.approval!=="approved"||p.membership!=="active"){
+$("status").textContent="सर्व सुविधा वापरण्यासाठी Admin मंजुरी आणि सक्रिय सदस्यत्व आवश्यक आहे.";
+}else{
+$("status").textContent="तुमचे खाते सक्रिय आहे.";
+}
+
+}catch(e){
+$("status").textContent="माहिती लोड झाली नाही. कृपया नंतर प्रयत्न करा.";
+}
+});
+
+$("logout").onclick=async()=>{
+if(!currentUser)return;
+
+$("logout").disabled=true;
+
+try{
+await signOut(auth);
+location.href="worker-login.html";
+}catch(e){
+$("status").textContent="लॉगआउट झाले नाही.";
+$("logout").disabled=false;
+}
+};
+</script>
+</body>
+</html>
