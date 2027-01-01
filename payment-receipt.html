@@ -1,0 +1,195 @@
+
+<!DOCTYPE html>
+<html lang="mr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Payment Receipt | Digital Wani</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#f1f5f9;font-family:Arial,sans-serif;color:#172554}
+header{background:#075985;color:white;padding:18px}
+header h2{margin:0 0 10px}
+main{max-width:750px;margin:20px auto;padding:12px}
+.panel,.receipt{background:white;padding:20px;border-radius:12px;margin-bottom:18px;box-shadow:0 2px 10px #00000010}
+label{display:block;font-weight:bold;margin-top:12px}
+input,select{width:100%;padding:11px;margin-top:6px;border:1px solid #cbd5e1;border-radius:7px;font-size:15px}
+button{border:0;border-radius:8px;padding:12px 16px;cursor:pointer;font-weight:bold}
+.primary{background:#075985;color:white}
+.secondary{background:#475569;color:white}
+.whatsapp{background:#15803d;color:white}
+.actions{display:flex;gap:10px;flex-wrap:wrap;margin-top:16px}
+.receipt{text-align:center;border:2px dashed #075985}
+.receipt h2{color:#075985;margin-bottom:5px}
+.receipt hr{border:0;border-top:1px dashed #94a3b8;margin:18px 0}
+.rowline{display:flex;justify-content:space-between;text-align:left;gap:10px;padding:9px 0;border-bottom:1px solid #e2e8f0}
+.rowline strong{text-align:right;overflow-wrap:anywhere}
+.amount{font-size:27px;color:#15803d;font-weight:bold;margin:18px}
+.footer{margin-top:24px;font-size:13px;color:#64748b}
+.note{background:#fff7ed;color:#9a3412;padding:12px;border-radius:8px;font-size:13px}
+@media print{
+body{background:white}
+header,.panel,.actions,.note{display:none!important}
+main{margin:0;padding:0}
+.receipt{box-shadow:none;border:2px dashed #333;margin:0;border-radius:0}
+}
+</style>
+</head>
+<body>
+
+<header>
+<h2>🌐 Digital Wani</h2>
+<button class="secondary" onclick="location.href='admin-payments.html'">← पेमेंट विभाग</button>
+</header>
+
+<main>
+<div class="panel">
+<h3>🧾 पेमेंट पावती तयार करा</h3>
+
+<form id="receiptForm">
+<label>पावती क्रमांक</label>
+<input id="receiptNo" readonly>
+
+<label>सदस्याचे नाव</label>
+<input id="memberName" required placeholder="पूर्ण नाव">
+
+<label>मोबाईल नंबर</label>
+<input id="mobile" required inputmode="numeric" maxlength="10" placeholder="10 अंकी मोबाईल">
+
+<label>सदस्य प्रकार</label>
+<select id="memberType" required>
+<option value="">निवडा</option>
+<option>नागरिक</option>
+<option>दुकानदार</option>
+<option>शेतकरी</option>
+<option>व्यावसायिक</option>
+<option>मजूर</option>
+</select>
+
+<label>भरलेली रक्कम (₹)</label>
+<input id="amount" type="number" min="1" required placeholder="उदा. 149">
+
+<label>पेमेंट पद्धत</label>
+<select id="method" required>
+<option value="">निवडा</option>
+<option>Cash</option>
+<option>UPI</option>
+<option>Bank</option>
+</select>
+
+<label>पेमेंट तारीख</label>
+<input id="date" type="date" required>
+
+<label>नोंद / व्यवहार संदर्भ (ऐच्छिक)</label>
+<input id="reference" placeholder="Transaction ID किंवा नोंद">
+
+<button class="primary" type="submit" style="margin-top:18px">पावती तयार करा</button>
+</form>
+</div>
+
+<div class="note">
+ही पावती नमुना स्वरूपात तयार होते. ती स्वतःहून पेमेंट पडताळत नाही किंवा Firestore मध्ये पेमेंट नोंदवत नाही. प्रत्यक्ष पैसे मिळाल्यानंतरच पावती द्या.
+</div>
+
+<div id="receipt" class="receipt" hidden>
+<h2>🌐 DIGITAL WANI</h2>
+<p>आपला तालुका • आपली माणसं • आपला व्यवसाय</p>
+<h3>पेमेंट पावती</h3>
+<hr>
+<div class="rowline"><span>पावती क्रमांक</span><strong id="rNo"></strong></div>
+<div class="rowline"><span>दिनांक</span><strong id="rDate"></strong></div>
+<div class="rowline"><span>सदस्याचे नाव</span><strong id="rName"></strong></div>
+<div class="rowline"><span>मोबाईल</span><strong id="rMobile"></strong></div>
+<div class="rowline"><span>सदस्य प्रकार</span><strong id="rType"></strong></div>
+<div class="rowline"><span>पेमेंट पद्धत</span><strong id="rMethod"></strong></div>
+<div class="rowline"><span>व्यवहार संदर्भ</span><strong id="rReference"></strong></div>
+<div class="amount" id="rAmount"></div>
+<hr>
+<p><strong>पेमेंट मिळाल्याबद्दल धन्यवाद!</strong></p>
+<div class="footer">
+Digital Wani<br>
+ही पावती दिलेल्या माहितीनुसार तयार केलेली आहे.
+</div>
+</div>
+
+<div class="actions" id="receiptActions" hidden>
+<button class="primary" onclick="window.print()">🖨️ Print / PDF</button>
+<button class="whatsapp" id="whatsappBtn">WhatsApp वर पाठवा</button>
+</div>
+
+</main>
+
+<script>
+const form=document.getElementById("receiptForm");
+const receipt=document.getElementById("receipt");
+const actions=document.getElementById("receiptActions");
+
+function createReceiptNumber(){
+ const now=new Date();
+ const stamp=now.getFullYear().toString()+
+  String(now.getMonth()+1).padStart(2,"0")+
+  String(now.getDate()).padStart(2,"0");
+ const random=Math.floor(1000+Math.random()*9000);
+ return "DW-"+stamp+"-"+random;
+}
+
+document.getElementById("receiptNo").value=createReceiptNumber();
+document.getElementById("date").value=
+ new Date().toLocaleDateString("en-CA");
+
+form.addEventListener("submit",function(event){
+ event.preventDefault();
+
+ const mobile=document.getElementById("mobile").value.trim();
+ const amount=Number(document.getElementById("amount").value);
+
+ if(!/^[6-9][0-9]{9}$/.test(mobile)){
+  alert("योग्य 10 अंकी मोबाईल नंबर टाका.");
+  return;
+ }
+
+ if(!Number.isFinite(amount)||amount<=0){
+  alert("योग्य रक्कम टाका.");
+  return;
+ }
+
+ const values={
+  rNo:document.getElementById("receiptNo").value,
+  rDate:document.getElementById("date").value,
+  rName:document.getElementById("memberName").value.trim(),
+  rMobile:mobile,
+  rType:document.getElementById("memberType").value,
+  rMethod:document.getElementById("method").value,
+  rReference:document.getElementById("reference").value.trim()||"—",
+  rAmount:"₹"+amount.toFixed(2)
+ };
+
+ Object.entries(values).forEach(([id,value])=>{
+  document.getElementById(id).textContent=value;
+ });
+
+ receipt.hidden=false;
+ actions.hidden=false;
+ receipt.scrollIntoView({behavior:"smooth"});
+});
+
+document.getElementById("whatsappBtn").addEventListener("click",()=>{
+ const text=[
+  "🌐 DIGITAL WANI - पेमेंट पावती",
+  "पावती क्रमांक: "+document.getElementById("rNo").textContent,
+  "नाव: "+document.getElementById("rName").textContent,
+  "मोबाईल: "+document.getElementById("rMobile").textContent,
+  "सदस्य प्रकार: "+document.getElementById("rType").textContent,
+  "रक्कम: "+document.getElementById("rAmount").textContent,
+  "पेमेंट: "+document.getElementById("rMethod").textContent,
+  "दिनांक: "+document.getElementById("rDate").textContent,
+  "धन्यवाद! - Digital Wani"
+ ].join("\n");
+
+ const phone=document.getElementById("rMobile").textContent;
+ const url="https://wa.me/91"+phone+"?text="+encodeURIComponent(text);
+ window.open(url,"_blank");
+});
+</script>
+</body>
+</html>
