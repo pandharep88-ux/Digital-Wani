@@ -1,0 +1,226 @@
+
+<!DOCTYPE html>
+<html lang="mr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>कामासाठी अर्ज | Digital Wani</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;font-family:Arial,sans-serif;background:#f1f5f9;color:#172033}
+header{background:linear-gradient(135deg,#075985,#0284c7);color:white;padding:20px}
+main{max-width:650px;margin:auto;padding:15px}
+.card{background:white;padding:20px;border-radius:12px;margin-top:15px;box-shadow:0 2px 8px #0001}
+h2,h3{margin-top:0}
+label{display:block;font-weight:bold;margin:14px 0 6px}
+input,textarea{width:100%;padding:12px;border:1px solid #cbd5e1;border-radius:8px;font-size:15px}
+button,.back{display:inline-block;border:0;border-radius:8px;padding:12px 17px;background:#075985;color:white;cursor:pointer;text-decoration:none;margin-top:15px}
+button:disabled{opacity:.5}
+#message{padding:12px;border-radius:8px;margin-top:12px;display:none}
+.info{line-height:1.8}
+</style>
+</head>
+<body>
+
+<header>
+<h2>📝 कामासाठी अर्ज</h2>
+<div>Digital Wani | मजूर विभाग</div>
+</header>
+
+<main>
+<a class="back" href="worker-available-jobs.html">← उपलब्ध कामे</a>
+
+<div class="card">
+<h3>कामाची माहिती</h3>
+<div id="jobInfo">माहिती लोड होत आहे...</div>
+</div>
+
+<div class="card">
+<h3>मजुराची माहिती</h3>
+
+<form id="applyForm">
+<label>पूर्ण नाव</label>
+<input id="workerName" readonly required>
+
+<label>मोबाईल नंबर</label>
+<input id="workerMobile" readonly required>
+
+<label>गाव</label>
+<input id="workerVillage" readonly>
+
+<label>व्यावसायिकासाठी संदेश (ऐच्छिक)</label>
+<textarea id="messageText" rows="4" maxlength="500" placeholder="आपल्याला या कामाचा अनुभव असल्यास लिहा..."></textarea>
+
+<button id="submitBtn" type="submit">अर्ज पाठवा</button>
+</form>
+
+<div id="message"></div>
+</div>
+</main>
+
+<script type="module">
+import {auth,db} from "./firebase-config.js";
+
+import {
+ onAuthStateChanged
+} from "https://www.gstatic.com/firebasejs/11.6.0/firebase-auth.js";
+
+import {
+ doc,getDoc,collection,query,where,getDocs,
+ addDoc,serverTimestamp
+} from "https://www.gstatic.com/firebasejs/11.6.0/firebase-firestore.js";
+
+const params = new URLSearchParams(location.search);
+const jobId = params.get("id");
+
+const jobInfo = document.getElementById("jobInfo");
+const form = document.getElementById("applyForm");
+const submitBtn = document.getElementById("submitBtn");
+const messageBox = document.getElementById("message");
+
+let user = null;
+let worker = null;
+let job = null;
+let alreadyApplied = false;
+
+function safe(value){
+ return String(value ?? "").replace(/[&<>"']/g, ch => ({
+  "&":"&amp;","<":"&lt;",">":"&gt;",
+  '"':"&quot;","'":"&#039;"
+ }[ch]));
+}
+
+function showMessage(text,success=false){
+ messageBox.style.display="block";
+ messageBox.style.background=success?"#dcfce7":"#fee2e2";
+ messageBox.style.color=success?"#166534":"#991b1b";
+ messageBox.textContent=text;
+}
+
+function disableForm(text){
+ submitBtn.disabled=true;
+ submitBtn.textContent=text;
+}
+
+onAuthStateChanged(auth,async currentUser=>{
+ if(!currentUser){
+  location.href="worker-login.html";
+  return;
+ }
+
+ user=currentUser;
+
+ try{
+  if(!jobId){
+   jobInfo.textContent="कामाची माहिती उपलब्ध नाही. कृपया उपलब्ध कामांच्या पेजवरून अर्ज करा.";
+   disableForm("अर्ज करता येणार नाही");
+   return;
+  }
+
+  const workerSnap=await getDoc(doc(db,"workers",user.uid));
+
+  if(!workerSnap.exists() || workerSnap.data().role!=="worker"){
+   showMessage("मजूर खाते उपलब्ध नाही.");
+   disableForm("अर्ज बंद");
+   return;
+  }
+
+  worker=workerSnap.data();
+
+  if(worker.approval!=="approved" || worker.membership!=="active"){
+   showMessage("अर्ज करण्यासाठी Admin मंजुरी आणि Active सदस्यत्व आवश्यक आहे.");
+   disableForm("अर्ज बंद");
+   return;
+  }
+
+  document.getElementById("workerName").value=worker.name || "";
+  document.getElementById("workerMobile").value=worker.mobile || "";
+  document.getElementById("workerVillage").value=worker.village || "";
+
+  const jobSnap=await getDoc(doc(db,"jobs",jobId));
+
+  if(!jobSnap.exists()){
+   jobInfo.textContent="हे काम उपलब्ध नाही.";
+   disableForm("काम उपलब्ध नाही");
+   return;
+  }
+
+  job=jobSnap.data();
+
+  if(job.status!=="open"){
+   jobInfo.textContent="या कामासाठी अर्ज बंद झाले आहेत.";
+   disableForm("अर्ज बंद");
+   return;
+  }
+
+  jobInfo.innerHTML=`
+   <b>काम:</b> ${safe(job.title)}<br>
+   <b>व्यवसाय:</b> ${safe(job.businessName)}<br>
+   <b>गाव:</b> ${safe(job.village)}<br>
+   <b>ठिकाण:</b> ${safe(job.location)}<br>
+   <b>कामाचे दिवस:</b> ${safe(job.days)}<br>
+   <b>मजुरी:</b> ₹${safe(job.wage)} प्रति दिवस<br>
+   <b>मजूर आवश्यक:</b> ${safe(job.workersNeeded)}<br>
+   <b>काम सुरू होण्याची तारीख:</b> ${safe(job.startDate)}<br>
+   <b>वर्णन:</b> ${safe(job.description)}
+  `;
+
+  const existingQuery=query(
+   collection(db,"jobApplications"),
+   where("workerId","==",user.uid),
+   where("jobId","==",jobId)
+  );
+
+  const existing=await getDocs(existingQuery);
+
+  if(!existing.empty){
+   alreadyApplied=true;
+   showMessage("आपण या कामासाठी आधीच अर्ज केला आहे.");
+   disableForm("अर्ज आधीच केला आहे");
+  }
+
+ }catch(error){
+  console.error(error);
+  showMessage("माहिती लोड झाली नाही. कृपया नंतर प्रयत्न करा.");
+  disableForm("सध्या उपलब्ध नाही");
+ }
+});
+
+form.addEventListener("submit",async event=>{
+ event.preventDefault();
+
+ if(!user || !worker || !job || alreadyApplied) return;
+
+ submitBtn.disabled=true;
+ submitBtn.textContent="अर्ज पाठवत आहोत...";
+
+ try{
+  await addDoc(collection(db,"jobApplications"),{
+   workerId:user.uid,
+   workerName:worker.name || "",
+   workerMobile:worker.mobile || "",
+   jobId:jobId,
+   jobTitle:job.title || "",
+   postedBy:job.postedBy || "",
+   businessName:job.businessName || "",
+   village:job.village || "",
+   message:document.getElementById("messageText").value.trim(),
+   status:"pending",
+   appliedAt:serverTimestamp()
+  });
+
+  alreadyApplied=true;
+  showMessage("आपला अर्ज यशस्वीपणे पाठवला आहे!",true);
+  disableForm("अर्ज पाठवला आहे");
+
+ }catch(error){
+  console.error(error);
+  showMessage("अर्ज पाठवता आला नाही. Rules लागू झाल्यानंतर पुन्हा प्रयत्न करा.");
+  submitBtn.disabled=false;
+  submitBtn.textContent="अर्ज पाठवा";
+ }
+});
+</script>
+
+</body>
+</html>
