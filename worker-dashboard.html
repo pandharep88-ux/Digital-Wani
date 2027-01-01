@@ -1,3 +1,4 @@
+
 <!DOCTYPE html>
 <html lang="mr">
 <head>
@@ -39,6 +40,7 @@ footer{text-align:center;color:#64748b;padding:20px}
 </div>
 
 <div class="grid">
+
 <a class="tile" href="worker-profile.html">
 <span>👤</span><b>माझे प्रोफाइल</b>
 </a>
@@ -48,7 +50,11 @@ footer{text-align:center;color:#64748b;padding:20px}
 </a>
 
 <a class="tile" href="worker-my-jobs.html">
-<span>📋</span><b>माझी कामे</b>
+<span>📋</span><b>माझे अर्ज</b>
+</a>
+
+<a class="tile" href="worker-accepted-jobs.html">
+<span>✅</span><b>स्वीकारलेली कामे</b>
 </a>
 
 <a class="tile" href="worker-wage-record.html">
@@ -62,6 +68,7 @@ footer{text-align:center;color:#64748b;padding:20px}
 <a class="tile" href="worker-profile.html">
 <span>💳</span><b>सदस्यत्व माहिती</b>
 </a>
+
 </div>
 
 <div class="card">
@@ -73,8 +80,14 @@ footer{text-align:center;color:#64748b;padding:20px}
 
 <script type="module">
 import {auth,db} from "./firebase-config.js";
-import {onAuthStateChanged,signOut} from "https://www.gstatic.com/firebasejs/11.6.0/firebase-auth.js";
-import {doc,getDoc} from "https://www.gstatic.com/firebasejs/11.6.0/firebase-firestore.js";
+
+import {
+ onAuthStateChanged,signOut
+} from "https://www.gstatic.com/firebasejs/11.6.0/firebase-auth.js";
+
+import {
+ doc,getDoc
+} from "https://www.gstatic.com/firebasejs/11.6.0/firebase-firestore.js";
 
 const $=id=>document.getElementById(id);
 let currentUser=null;
@@ -98,7 +111,9 @@ return;
 const p=snap.data();
 
 $("greeting").textContent="नमस्कार, "+(p.name||"मजूर")+"!";
-$("workInfo").textContent="कामाचा प्रकार: "+(p.workType||"—")+
+
+$("workInfo").textContent=
+"कामाचा प्रकार: "+(p.workType||"—")+
 " | गाव: "+(p.village||"—");
 
 const approval={
@@ -125,6 +140,7 @@ $("status").textContent="तुमचे खाते सक्रिय आह�
 }
 
 }catch(e){
+console.error(e);
 $("status").textContent="माहिती लोड झाली नाही. कृपया नंतर प्रयत्न करा.";
 }
 });
