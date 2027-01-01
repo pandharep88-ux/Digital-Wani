@@ -1,0 +1,202 @@
+
+<!DOCTYPE html>
+<html lang="mr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#075985">
+<title>नागरिक सूचना | Digital Wani</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;font-family:Arial,sans-serif;background:#f1f5f9;color:#172554}
+header{background:linear-gradient(135deg,#075985,#0284c7);color:white;padding:22px 16px}
+header h2{margin:0 0 6px}
+header p{margin:0;font-size:14px}
+.container{max-width:750px;margin:20px auto;padding:0 14px}
+.card{background:white;border-radius:14px;padding:18px;margin-bottom:14px;box-shadow:0 3px 12px #0000000d}
+.notice{border-left:5px solid #0284c7}
+.notice h3{margin:0 0 10px;color:#075985}
+.notice p{white-space:pre-wrap;line-height:1.6;margin:8px 0}
+.meta{font-size:12px;color:#64748b;margin-top:12px}
+button{border:0;border-radius:9px;padding:11px 16px;background:#075985;color:white;font-size:15px;cursor:pointer;margin:4px}
+.secondary{background:#475569}
+.status{padding:15px;text-align:center;color:#475569}
+</style>
+</head>
+<body>
+
+<header>
+<h2>🔔 नागरिक सूचना</h2>
+<p>Digital Wani | आपला तालुका • आपली माणसं • आपला व्यवसाय</p>
+</header>
+
+<div class="container">
+<div class="card">
+<div id="welcome">सूचना लोड होत आहेत...</div>
+<button class="secondary" id="dashboardBtn">डॅशबोर्ड</button>
+<button id="logoutBtn">Logout</button>
+</div>
+
+<div id="message" class="card status">कृपया थांबा...</div>
+<div id="notices"></div>
+</div>
+
+<script type="module">
+import { auth, db } from "./firebase-config.js";
+
+import {
+ onAuthStateChanged,
+ signOut
+} from "https://www.gstatic.com/firebasejs/11.6.0/firebase-auth.js";
+
+import {
+ doc,
+ getDoc,
+ collection,
+ query,
+ where,
+ getDocs
+} from "https://www.gstatic.com/firebasejs/11.6.0/firebase-firestore.js";
+
+const welcome = document.getElementById("welcome");
+const message = document.getElementById("message");
+const notices = document.getElementById("notices");
+
+document.getElementById("dashboardBtn").onclick = () => {
+ location.href = "citizen-dashboard.html";
+};
+
+document.getElementById("logoutBtn").onclick = async () => {
+ await signOut(auth);
+ location.href = "citizen-login.html";
+};
+
+function todayDate(){
+ const d = new Date();
+ const y = d.getFullYear();
+ const m = String(d.getMonth()+1).padStart(2,"0");
+ const day = String(d.getDate()).padStart(2,"0");
+ return `${y}-${m}-${day}`;
+}
+
+function formatDate(value){
+ if(!value) return "";
+ const parts = value.split("-");
+ if(parts.length !== 3) return value;
+ return `${parts[2]}-${parts[1]}-${parts[0]}`;
+}
+
+function showNotice(data){
+ const card = document.createElement("div");
+ card.className = "card notice";
+
+ const title = document.createElement("h3");
+ title.textContent = "📢 " + (data.title || "सूचना");
+
+ const content = document.createElement("p");
+ content.textContent = data.message || "";
+
+ const date = document.createElement("div");
+ date.className = "meta";
+
+ let dateText = "";
+ if(data.startDate) dateText += "सुरुवात: " + formatDate(data.startDate);
+ if(data.endDate) dateText += " | अंतिम तारीख: " + formatDate(data.endDate);
+
+ date.textContent = dateText || "Digital Wani सूचना";
+
+ card.append(title, content, date);
+ notices.appendChild(card);
+}
+
+async function loadNotices(user){
+ notices.innerHTML = "";
+ message.textContent = "सूचना लोड होत आहेत...";
+
+ try{
+  const citizenRef = doc(db,"citizens",user.uid);
+  const citizenSnap = await getDoc(citizenRef);
+
+  if(!citizenSnap.exists()){
+   message.textContent = "नागरिक माहिती उपलब्ध नाही.";
+   return;
+  }
+
+  const citizen = citizenSnap.data();
+  const village = String(citizen.village || "").trim();
+
+  welcome.textContent =
+   "नमस्कार " + (citizen.name || "नागरिक") +
+   (village ? " | गाव: " + village : "");
+
+  const villageTargets = village
+   ? ["all", village]
+   : ["all"];
+
+  const q = query(
+   collection(db,"notifications"),
+   where("active","==",true),
+   where("audience","in",["all","citizen"]),
+   where("targetVillage","in",villageTargets)
+  );
+
+  const snapshot = await getDocs(q);
+  const today = todayDate();
+
+  let list = [];
+
+  snapshot.forEach(item => {
+   const data = item.data();
+
+   const start = data.startDate || "";
+   const end = data.endDate || "";
+
+   if(start && start > today) return;
+   if(end && end < today) return;
+
+   list.push({
+    data,
+    createdAt: data.createdAt?.toMillis
+     ? data.createdAt.toMillis()
+     : 0
+   });
+  });
+
+  list.sort((a,b) => b.createdAt - a.createdAt);
+
+  if(list.length === 0){
+   message.textContent = "सध्या तुमच्यासाठी कोणतीही नवीन सूचना नाही.";
+   return;
+  }
+
+  message.textContent = "एकूण सूचना: " + list.length;
+
+  list.forEach(item => showNotice(item.data));
+
+ }catch(error){
+  console.error(error);
+
+  if(error.code === "permission-denied"){
+   message.textContent =
+    "सूचना पाहण्याची परवानगी नाही. Firestore Rules तपासा.";
+  }else if(error.code === "failed-precondition"){
+   message.textContent =
+    "Firestore Index तयार करणे आवश्यक आहे. Console मधील दिलेली Create Index लिंक उघडा.";
+  }else{
+   message.textContent = "सूचना लोड झाल्या नाहीत: " + error.message;
+  }
+ }
+}
+
+onAuthStateChanged(auth, async user => {
+ if(!user){
+  location.href = "citizen-login.html";
+  return;
+ }
+
+ await loadNotices(user);
+});
+</script>
+
+</body>
+</html>
