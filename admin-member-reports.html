@@ -1,0 +1,241 @@
+
+<!DOCTYPE html>
+<html lang="mr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>सदस्य अहवाल | Digital Wani</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;font-family:Arial,sans-serif;background:#f1f5f9;color:#172554}
+header{background:linear-gradient(120deg,#063970,#087e8b);color:white;padding:20px}
+header h2{margin:0 0 12px}
+button,select,input{padding:11px;border-radius:8px;border:1px solid #cbd5e1;font-size:14px}
+button{cursor:pointer}
+.back{background:white;color:#075985;border:0}
+main{max-width:1100px;margin:auto;padding:16px}
+.summary{display:grid;grid-template-columns:repeat(2,1fr);gap:10px}
+.stat,.card{background:white;padding:15px;border-radius:12px;box-shadow:0 2px 8px #0000000b}
+.stat strong{font-size:23px;color:#075985}
+.stat p{margin:5px 0;color:#64748b}
+.filters{display:grid;gap:10px;margin:18px 0}
+input,select{width:100%;background:white}
+.card{margin-bottom:12px;overflow-wrap:anywhere}
+.card h3{margin:0 0 10px;color:#075985}
+.details{line-height:1.8;font-size:14px}
+.status{font-weight:bold}
+.message{padding:12px;background:white;border-radius:8px;margin:12px 0}
+@media(min-width:650px){
+.summary{grid-template-columns:repeat(5,1fr)}
+.filters{grid-template-columns:2fr 1fr 1fr}
+}
+</style>
+</head>
+<body>
+
+<header>
+<h2>📋 Digital Wani - सदस्य अहवाल</h2>
+<button class="back" onclick="location.href='admin-dashboard.html'">← Dashboard</button>
+</header>
+
+<main>
+<h3>📊 सदस्य संख्या</h3>
+<div class="summary">
+<div class="stat"><strong id="citizens">—</strong><p>नागरिक</p></div>
+<div class="stat"><strong id="shops">—</strong><p>दुकानदार</p></div>
+<div class="stat"><strong id="farmers">—</strong><p>शेतकरी</p></div>
+<div class="stat"><strong id="pros">—</strong><p>व्यावसायिक</p></div>
+<div class="stat"><strong id="workers">—</strong><p>मजूर</p></div>
+</div>
+
+<h3>🔎 सदस्य शोधा</h3>
+<div class="filters">
+<input id="search" placeholder="नाव, मोबाईल, गाव, ई-मेल शोधा">
+<select id="category">
+<option value="all">सर्व सदस्य</option>
+<option value="citizens">नागरिक</option>
+<option value="shopkeepers">दुकानदार</option>
+<option value="farmers">शेतकरी</option>
+<option value="professionals">व्यावसायिक</option>
+<option value="workers">मजूर</option>
+</select>
+<select id="approval">
+<option value="all">सर्व स्थिती</option>
+<option value="pending">प्रलंबित</option>
+<option value="approved">मंजूर</option>
+<option value="rejected">नामंजूर</option>
+<option value="basic">Basic सदस्य</option>
+</select>
+</div>
+
+<div id="message" class="message">माहिती लोड होत आहे...</div>
+<div id="list"></div>
+</main>
+
+<script type="module">
+import {auth,db} from "./firebase-config.js";
+import {onAuthStateChanged,signOut}
+from "https://www.gstatic.com/firebasejs/11.6.0/firebase-auth.js";
+import {
+doc,getDoc,collection,getDocs
+} from "https://www.gstatic.com/firebasejs/11.6.0/firebase-firestore.js";
+
+const categories=[
+ {id:"citizens",label:"नागरिक"},
+ {id:"shopkeepers",label:"दुकानदार"},
+ {id:"farmers",label:"शेतकरी"},
+ {id:"professionals",label:"व्यावसायिक"},
+ {id:"workers",label:"मजूर"}
+];
+
+const list=document.getElementById("list");
+const message=document.getElementById("message");
+const search=document.getElementById("search");
+const category=document.getElementById("category");
+const approval=document.getElementById("approval");
+
+let members=[];
+let verifiedAdmin=false;
+
+function add(parent,tag,text){
+ const el=document.createElement(tag);
+ el.textContent=text;
+ parent.appendChild(el);
+ return el;
+}
+
+onAuthStateChanged(auth,async(user)=>{
+ if(!user){
+  location.replace("admin-login.html");
+  return;
+ }
+ try{
+  const admin=await getDoc(doc(db,"admins",user.uid));
+  if(!admin.exists() || admin.data().active!==true){
+   await signOut(auth);
+   location.replace("admin-login.html");
+   return;
+  }
+  verifiedAdmin=true;
+  await loadMembers();
+ }catch(error){
+  console.error(error);
+  message.textContent="Admin तपासणी अयशस्वी. पुन्हा लॉगिन करा.";
+ }
+});
+
+async function loadMembers(){
+ members=[];
+ message.textContent="सदस्य माहिती लोड होत आहे...";
+
+ for(const cat of categories){
+  try{
+   const snap=await getDocs(collection(db,cat.id));
+   document.getElementById(
+    cat.id==="citizens"?"citizens":
+    cat.id==="shopkeepers"?"shops":
+    cat.id==="farmers"?"farmers":
+    cat.id==="professionals"?"pros":"workers"
+   ).textContent=snap.size;
+
+   snap.forEach(item=>{
+    members.push({
+     id:item.id,
+     category:cat.id,
+     categoryLabel:cat.label,
+     ...item.data()
+    });
+   });
+  }catch(error){
+   console.error("Collection error:",cat.id,error);
+   document.getElementById(
+    cat.id==="citizens"?"citizens":
+    cat.id==="shopkeepers"?"shops":
+    cat.id==="farmers"?"farmers":
+    cat.id==="professionals"?"pros":"workers"
+   ).textContent="!";
+  }
+ }
+ render();
+}
+
+function render(){
+ list.replaceChildren();
+
+ const term=search.value.trim().toLowerCase();
+ const selectedCategory=category.value;
+ const selectedApproval=approval.value;
+
+ const filtered=members.filter(m=>{
+  const text=[
+   m.name,m.mobile,m.village,m.email,m.address,
+   m.shopName,m.businessName,m.profession,m.workType
+  ].join(" ").toLowerCase();
+
+  const matchesText=text.includes(term);
+  const matchesCategory=selectedCategory==="all" ||
+   m.category===selectedCategory;
+
+  let matchesStatus=true;
+  if(selectedApproval==="basic"){
+   matchesStatus=m.membership==="basic";
+  }else if(selectedApproval!=="all"){
+   matchesStatus=m.approval===selectedApproval;
+  }
+
+  return matchesText && matchesCategory && matchesStatus;
+ });
+
+ message.textContent="एकूण सदस्य: "+members.length+
+ " | शोधात मिळाले: "+filtered.length;
+
+ if(!filtered.length){
+  add(list,"p","माहिती सापडली नाही.");
+  return;
+ }
+
+ filtered.forEach(m=>{
+  const card=document.createElement("div");
+  card.className="card";
+  add(card,"h3",(m.name||"नाव नाही")+" — "+m.categoryLabel);
+
+  const details=document.createElement("div");
+  details.className="details";
+
+  const fields=[
+   ["मोबाईल",m.mobile],
+   ["गाव",m.village],
+   ["ई-मेल",m.email],
+   ["पत्ता",m.address],
+   ["दुकान",m.shopName],
+   ["व्यवसाय",m.businessName||m.profession],
+   ["काम",m.workType],
+   ["अनुभव",m.experience],
+   ["रोजंदारी",m.dailyWage],
+   ["मंजुरी",m.approval||"लागू नाही"],
+   ["सभासदत्व",m.membership||"माहिती नाही"],
+   ["नियोजित फी",m.plannedFee===undefined?"माहिती नाही":"₹"+m.plannedFee],
+   ["कालावधी",m.durationMonths===undefined?"माहिती नाही":m.durationMonths+" महिने"]
+  ];
+
+  fields.forEach(([label,value])=>{
+   if(value!==undefined && value!==null && value!==""){
+    const p=document.createElement("div");
+    const b=document.createElement("strong");
+    b.textContent=label+": ";
+    p.append(b,document.createTextNode(String(value)));
+    details.appendChild(p);
+   }
+  });
+
+  card.appendChild(details);
+  list.appendChild(card);
+ });
+}
+
+search.addEventListener("input",render);
+category.addEventListener("change",render);
+approval.addEventListener("change",render);
+</script>
+</body>
+</html>
