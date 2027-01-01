@@ -1,0 +1,307 @@
+
+<!DOCTYPE html>
+<html lang="mr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Digital Wani - Notifications</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;font-family:Arial,sans-serif;background:#f1f5f9;color:#172033}
+header{background:linear-gradient(135deg,#123b72,#087e8b);color:white;padding:22px 16px}
+header h2{margin:0 0 6px}
+.container{max-width:950px;margin:22px auto;padding:0 14px}
+.card{background:white;padding:19px;border-radius:13px;margin-bottom:17px;box-shadow:0 2px 10px #0001}
+h3{margin-top:0;color:#075985}
+label{display:block;font-weight:bold;margin:12px 0 6px}
+input,select,textarea{width:100%;padding:12px;border:1px solid #cbd5e1;border-radius:8px;font-size:15px}
+textarea{min-height:100px;resize:vertical}
+button{padding:11px 16px;border:0;border-radius:8px;background:#087e8b;color:white;font-weight:bold;cursor:pointer;margin:5px 5px 5px 0}
+.secondary{background:#334155}
+.danger{background:#b91c1c}
+.notice{border:1px solid #dbeafe;padding:14px;border-radius:10px;margin:12px 0}
+.notice h4{margin:0 0 8px}
+.meta{font-size:13px;color:#64748b;margin-top:8px}
+.status{padding:10px;background:#e0f2fe;border-radius:8px;margin-bottom:14px}
+.row{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.row input{width:auto}
+.badge{display:inline-block;background:#dcfce7;color:#166534;padding:4px 9px;border-radius:20px;font-size:12px}
+.off{background:#fee2e2;color:#991b1b}
+</style>
+</head>
+<body>
+
+<header>
+<h2>📢 सूचना व्यवस्थापन</h2>
+<p>Digital Wani - Admin Panel</p>
+</header>
+
+<div class="container">
+
+<div id="status" class="status">तपासणी सुरू आहे...</div>
+
+<div class="card">
+<h3>➕ नवीन सूचना तयार करा</h3>
+
+<label>सूचना शीर्षक *</label>
+<input id="title" maxlength="100" placeholder="उदा. महत्त्वाची सूचना">
+
+<label>सूचना कोणासाठी? *</label>
+<select id="target">
+<option value="all">सर्व नागरिक व सदस्य</option>
+<option value="citizen">नागरिक</option>
+<option value="shopkeeper">दुकानदार</option>
+<option value="farmer">शेतकरी</option>
+<option value="professional">व्यावसायिक</option>
+<option value="worker">मजूर</option>
+</select>
+
+<label>सूचना मजकूर *</label>
+<textarea id="message" maxlength="2000" placeholder="सविस्तर सूचना लिहा..."></textarea>
+
+<label>सूचना सुरू होण्याची तारीख</label>
+<input type="date" id="startDate">
+
+<label>सूचना संपण्याची तारीख (ऐच्छिक)</label>
+<input type="date" id="endDate">
+
+<div class="row" style="margin-top:14px">
+<input type="checkbox" id="active" checked>
+<label for="active" style="margin:0">सूचना प्रकाशित करा</label>
+</div>
+
+<button onclick="publishNotice()">📢 सूचना प्रकाशित करा</button>
+</div>
+
+<div class="card">
+<h3>📋 प्रकाशित व जुन्या सूचना</h3>
+
+<div class="row">
+<select id="filter" onchange="renderNotices()" style="max-width:250px">
+<option value="all">सर्व सूचना</option>
+<option value="active">चालू सूचना</option>
+<option value="inactive">बंद सूचना</option>
+</select>
+<button class="secondary" onclick="loadNotices()">🔄 Refresh</button>
+</div>
+
+<div id="noticeList">सूचना लोड होत आहेत...</div>
+</div>
+
+<div class="card">
+<button class="secondary" onclick="location.href='admin-dashboard.html'">⬅ Dashboard</button>
+</div>
+
+</div>
+
+<script type="module">
+import {auth,db} from "./firebase-config.js";
+
+import {
+ onAuthStateChanged
+} from "https://www.gstatic.com/firebasejs/11.6.0/firebase-auth.js";
+
+import {
+ collection,doc,getDoc,getDocs,addDoc,updateDoc,
+ serverTimestamp
+} from "https://www.gstatic.com/firebasejs/11.6.0/firebase-firestore.js";
+
+const noticeCollection=collection(db,"notifications");
+let authorized=false;
+let notices=[];
+
+const targets={
+ all:"सर्व नागरिक व सदस्य",
+ citizen:"नागरिक",
+ shopkeeper:"दुकानदार",
+ farmer:"शेतकरी",
+ professional:"व्यावसायिक",
+ worker:"मजूर"
+};
+
+function showStatus(text){
+ document.getElementById("status").textContent=text;
+}
+
+function dateFormat(value){
+ if(!value)return "-";
+ let d;
+ if(typeof value.toDate==="function")d=value.toDate();
+ else d=new Date(value);
+ if(isNaN(d.getTime()))return "-";
+ return d.toLocaleDateString("en-IN");
+}
+
+onAuthStateChanged(auth,async user=>{
+ if(!user){
+  location.href="admin-login.html";
+  return;
+ }
+
+ try{
+  const snap=await getDoc(doc(db,"admins",user.uid));
+  if(!snap.exists() || snap.data().active!==true){
+   await auth.signOut();
+   location.href="admin-login.html";
+   return;
+  }
+
+  authorized=true;
+  showStatus("Admin तपासणी पूर्ण.");
+  await loadNotices();
+
+ }catch(error){
+  showStatus("Admin तपासणी त्रुटी: "+error.message);
+ }
+});
+
+window.publishNotice=async function(){
+ if(!authorized)return;
+
+ const title=document.getElementById("title").value.trim();
+ const message=document.getElementById("message").value.trim();
+ const target=document.getElementById("target").value;
+ const startDate=document.getElementById("startDate").value;
+ const endDate=document.getElementById("endDate").value;
+ const active=document.getElementById("active").checked;
+
+ if(!title || !message){
+  alert("सूचना शीर्षक आणि मजकूर भरणे आवश्यक आहे.");
+  return;
+ }
+
+ if(endDate && startDate && endDate<startDate){
+  alert("संपण्याची तारीख सुरू होण्याच्या तारखेपूर्वी असू शकत नाही.");
+  return;
+ }
+
+ if(!confirm("ही सूचना सेव्ह करायची आहे?"))return;
+
+ try{
+  await addDoc(noticeCollection,{
+   title,
+   message,
+   target,
+   startDate:startDate||null,
+   endDate:endDate||null,
+   active,
+   createdAt:serverTimestamp(),
+   createdBy:auth.currentUser.uid
+  });
+
+  document.getElementById("title").value="";
+  document.getElementById("message").value="";
+  document.getElementById("startDate").value="";
+  document.getElementById("endDate").value="";
+  document.getElementById("active").checked=true;
+
+  showStatus("सूचना यशस्वीरीत्या सेव्ह झाली.");
+  await loadNotices();
+
+ }catch(error){
+  console.error(error);
+  showStatus("सूचना सेव्ह झाली नाही: "+error.message);
+ }
+};
+
+window.loadNotices=async function(){
+ if(!authorized)return;
+
+ try{
+  const snap=await getDocs(noticeCollection);
+  notices=[];
+
+  snap.forEach(d=>{
+   notices.push({id:d.id,...d.data()});
+  });
+
+  notices.sort((a,b)=>{
+   const da=a.createdAt?.toMillis?.()||0;
+   const db=b.createdAt?.toMillis?.()||0;
+   return db-da;
+  });
+
+  renderNotices();
+ }catch(error){
+  console.error(error);
+  document.getElementById("noticeList").textContent=
+   "सूचना लोड करता आल्या नाहीत: "+error.message;
+ }
+};
+
+window.renderNotices=function(){
+ const filter=document.getElementById("filter").value;
+ const list=document.getElementById("noticeList");
+ list.innerHTML="";
+
+ const filtered=notices.filter(n=>{
+  if(filter==="active")return n.active===true;
+  if(filter==="inactive")return n.active!==true;
+  return true;
+ });
+
+ if(filtered.length===0){
+  list.textContent="या प्रकारच्या सूचना उपलब्ध नाहीत.";
+  return;
+ }
+
+ filtered.forEach(n=>{
+  const box=document.createElement("div");
+  box.className="notice";
+
+  const heading=document.createElement("h4");
+  heading.textContent=n.title||"सूचना";
+
+  const badge=document.createElement("span");
+  badge.className="badge"+(n.active?"":" off");
+  badge.textContent=n.active?"चालू":"बंद";
+
+  const text=document.createElement("p");
+  text.textContent=n.message||"";
+
+  const audience=document.createElement("div");
+  audience.className="meta";
+  audience.textContent="कोणासाठी: "+(targets[n.target]||n.target||"-");
+
+  const dates=document.createElement("div");
+  dates.className="meta";
+  dates.textContent="सुरू: "+(n.startDate||"-")+
+   " | समाप्त: "+(n.endDate||"निश्चित नाही");
+
+  const created=document.createElement("div");
+  created.className="meta";
+  created.textContent="तयार तारीख: "+dateFormat(n.createdAt);
+
+  const toggle=document.createElement("button");
+  toggle.textContent=n.active?"सूचना बंद करा":"सूचना सुरू करा";
+  toggle.className=n.active?"danger":"";
+  toggle.onclick=()=>toggleNotice(n.id,n.active);
+
+  box.append(heading,badge,text,audience,dates,created,toggle);
+  list.appendChild(box);
+ });
+};
+
+window.toggleNotice=async function(id,currentStatus){
+ if(!authorized)return;
+
+ const action=currentStatus?"बंद":"सुरू";
+ if(!confirm("ही सूचना "+action+" करायची आहे?"))return;
+
+ try{
+  await updateDoc(doc(db,"notifications",id),{
+   active:!currentStatus,
+   updatedAt:serverTimestamp()
+  });
+
+  showStatus("सूचना "+action+" केली.");
+  await loadNotices();
+
+ }catch(error){
+  console.error(error);
+  showStatus("बदल सेव्ह झाला नाही: "+error.message);
+ }
+};
+</script>
+</body>
+</html>
