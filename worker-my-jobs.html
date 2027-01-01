@@ -1,0 +1,165 @@
+
+<!DOCTYPE html>
+<html lang="mr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>माझे अर्ज | Digital Wani</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;font-family:Arial,sans-serif;background:#f1f5f9;color:#172033}
+header{background:linear-gradient(135deg,#075985,#0284c7);color:white;padding:20px}
+main{max-width:850px;margin:auto;padding:15px}
+.top{display:flex;gap:10px;flex-wrap:wrap;margin:15px 0}
+button,.back{border:0;border-radius:8px;padding:11px 15px;background:#075985;color:white;cursor:pointer;text-decoration:none}
+#status{padding:12px;background:#e0f2fe;border-radius:8px;margin:12px 0}
+.card{background:white;padding:17px;border-radius:12px;margin:12px 0;box-shadow:0 2px 8px #0001}
+.card h3{margin:0 0 10px;color:#075985}
+.info{line-height:1.9;font-size:14px}
+.badge{display:inline-block;padding:6px 10px;border-radius:20px;font-size:12px;font-weight:bold}
+.pending{background:#fef3c7;color:#92400e}
+.accepted{background:#dcfce7;color:#166534}
+.rejected{background:#fee2e2;color:#991b1b}
+</style>
+</head>
+<body>
+
+<header>
+<h2>📋 माझे कामाचे अर्ज</h2>
+<div>Digital Wani | मजूर विभाग</div>
+</header>
+
+<main>
+<div class="top">
+<a class="back" href="worker-dashboard.html">← Dashboard</a>
+<a class="back" href="worker-available-jobs.html">उपलब्ध कामे</a>
+<button id="refreshBtn">↻ Refresh</button>
+</div>
+
+<div id="status">अर्ज लोड होत आहेत...</div>
+<div id="applications"></div>
+</main>
+
+<script type="module">
+import {auth,db} from "./firebase-config.js";
+
+import {
+ onAuthStateChanged
+} from "https://www.gstatic.com/firebasejs/11.6.0/firebase-auth.js";
+
+import {
+ doc,getDoc,collection,query,where,getDocs
+} from "https://www.gstatic.com/firebasejs/11.6.0/firebase-firestore.js";
+
+const statusBox=document.getElementById("status");
+const listBox=document.getElementById("applications");
+let currentUser=null;
+
+function safe(value){
+ return String(value??"").replace(/[&<>"']/g,ch=>({
+ "&":"&amp;","<":"&lt;",">":"&gt;",
+ '"':"&quot;","'":"&#039;"
+ }[ch]));
+}
+
+function statusInfo(value){
+ const map={
+  pending:["प्रलंबित","pending"],
+  accepted:["अर्ज मंजूर","accepted"],
+  rejected:["अर्ज नाकारला","rejected"]
+ };
+ return map[value] || ["स्थिती उपलब्ध नाही","pending"];
+}
+
+onAuthStateChanged(auth,async user=>{
+ if(!user){
+  location.href="worker-login.html";
+  return;
+ }
+
+ currentUser=user;
+
+ try{
+  const profile=await getDoc(doc(db,"workers",user.uid));
+
+  if(!profile.exists() || profile.data().role!=="worker"){
+   statusBox.textContent="मजूर खाते उपलब्ध नाही.";
+   return;
+  }
+
+  await loadApplications();
+
+ }catch(error){
+  console.error(error);
+  statusBox.textContent="माहिती लोड झाली नाही.";
+ }
+});
+
+async function loadApplications(){
+ if(!currentUser)return;
+
+ statusBox.textContent="आपले अर्ज शोधत आहोत...";
+ listBox.innerHTML="";
+
+ try{
+  const q=query(
+   collection(db,"jobApplications"),
+   where("workerId","==",currentUser.uid)
+  );
+
+  const result=await getDocs(q);
+
+  if(result.empty){
+   statusBox.textContent="आपण अद्याप कोणत्याही कामासाठी अर्ज केलेला नाही.";
+   return;
+  }
+
+  const items=result.docs.map(d=>({
+   id:d.id,
+   ...d.data()
+  }));
+
+  items.sort((a,b)=>{
+   const ta=a.appliedAt?.toMillis?.()||0;
+   const tb=b.appliedAt?.toMillis?.()||0;
+   return tb-ta;
+  });
+
+  statusBox.textContent="एकूण अर्ज: "+items.length;
+
+  items.forEach(item=>{
+   const [label,css]=statusInfo(item.status);
+   const date=item.appliedAt?.toDate
+    ?item.appliedAt.toDate().toLocaleDateString("mr-IN")
+    :"—";
+
+   const div=document.createElement("div");
+   div.className="card";
+
+   div.innerHTML=`
+    <h3>${safe(item.jobTitle)}</h3>
+    <div class="info">
+     <b>व्यवसाय:</b> ${safe(item.businessName)}<br>
+     <b>गाव:</b> ${safe(item.village)}<br>
+     <b>अर्ज तारीख:</b> ${safe(date)}<br>
+     <b>आपला संदेश:</b> ${safe(item.message||"—")}
+    </div>
+    <p><span class="badge ${css}">${safe(label)}</span></p>
+   `;
+
+   listBox.appendChild(div);
+  });
+
+ }catch(error){
+  console.error(error);
+  statusBox.textContent=error.code==="permission-denied"
+   ?"अर्ज पाहण्याची परवानगी नाही. Rules शेवटी जोडू."
+   :"अर्ज लोड झाले नाहीत. पुन्हा प्रयत्न करा.";
+ }
+}
+
+document.getElementById("refreshBtn").addEventListener("click",loadApplications);
+</script>
+
+</body>
+</html>
