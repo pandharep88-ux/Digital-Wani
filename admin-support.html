@@ -1,0 +1,320 @@
+
+<!DOCTYPE html>
+<html lang="mr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Digital Wani - Support</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;font-family:Arial,sans-serif;background:#f1f5f9;color:#172033}
+header{background:linear-gradient(135deg,#123b72,#087e8b);color:white;padding:22px 16px}
+header h2{margin:0 0 6px}
+.container{max-width:1100px;margin:22px auto;padding:0 14px}
+.card{background:white;padding:18px;border-radius:13px;margin-bottom:16px;box-shadow:0 2px 10px #0001}
+.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:12px}
+.stat{background:#fff;padding:16px;border-radius:12px}
+.stat small{color:#64748b}
+.stat h2{margin:8px 0;color:#075985}
+button{padding:10px 14px;border:0;border-radius:8px;background:#087e8b;color:white;font-weight:bold;cursor:pointer;margin:4px}
+.secondary{background:#334155}
+.green{background:#15803d}
+.orange{background:#c2410c}
+input,select,textarea{padding:11px;border:1px solid #cbd5e1;border-radius:8px;font-size:14px}
+.filters{display:flex;gap:9px;flex-wrap:wrap;margin-bottom:14px}
+.filters input{flex:1;min-width:180px}
+.table-wrap{overflow-x:auto}
+table{width:100%;border-collapse:collapse;min-width:850px}
+th,td{padding:11px;border-bottom:1px solid #e2e8f0;text-align:left;font-size:14px;vertical-align:top}
+th{background:#eaf2f8}
+.status{padding:10px;background:#e0f2fe;border-radius:8px;margin-bottom:15px}
+.modal{display:none;position:fixed;inset:0;background:#0009;z-index:10;overflow:auto;padding:20px}
+.modal-content{background:white;max-width:600px;margin:30px auto;padding:20px;border-radius:13px}
+.modal-content label{display:block;font-weight:bold;margin:12px 0 6px}
+.modal-content textarea{width:100%;min-height:100px}
+.modal-content select{width:100%}
+.modal-content input{width:100%}
+</style>
+</head>
+<body>
+
+<header>
+<h2>🛟 तक्रार व मदत व्यवस्थापन</h2>
+<p>Digital Wani Admin Panel</p>
+</header>
+
+<div class="container">
+
+<div id="message" class="status">Admin तपासणी सुरू आहे...</div>
+
+<div class="cards">
+<div class="stat"><small>एकूण तक्रारी</small><h2 id="total">0</h2></div>
+<div class="stat"><small>प्रलंबित</small><h2 id="pending">0</h2></div>
+<div class="stat"><small>काम सुरू</small><h2 id="progress">0</h2></div>
+<div class="stat"><small>पूर्ण</small><h2 id="solved">0</h2></div>
+</div>
+
+<div class="card">
+<h3>🔎 तक्रारी शोधा</h3>
+<div class="filters">
+<input id="search" placeholder="नाव / मोबाईल / तक्रार क्रमांक" oninput="renderComplaints()">
+<select id="statusFilter" onchange="renderComplaints()">
+<option value="all">सर्व स्टेटस</option>
+<option value="Pending">Pending</option>
+<option value="In Progress">In Progress</option>
+<option value="Solved">Solved</option>
+</select>
+<select id="categoryFilter" onchange="renderComplaints()">
+<option value="all">सर्व प्रकार</option>
+<option value="तांत्रिक मदत">तांत्रिक मदत</option>
+<option value="नोंदणी समस्या">नोंदणी समस्या</option>
+<option value="पेमेंट समस्या">पेमेंट समस्या</option>
+<option value="इतर तक्रार">इतर तक्रार</option>
+</select>
+<button onclick="loadComplaints()">🔄 Refresh</button>
+<button class="secondary" onclick="downloadCSV()">CSV डाउनलोड</button>
+</div>
+
+<div class="table-wrap">
+<table>
+<thead>
+<tr>
+<th>क्रमांक</th>
+<th>तक्रारदार</th>
+<th>मोबाईल</th>
+<th>प्रकार</th>
+<th>तक्रार</th>
+<th>तारीख</th>
+<th>स्टेटस</th>
+<th>कृती</th>
+</tr>
+</thead>
+<tbody id="complaintList"></tbody>
+</table>
+</div>
+<p id="countLabel"></p>
+</div>
+
+<button class="secondary" onclick="location.href='admin-dashboard.html'">⬅ Dashboard</button>
+</div>
+
+<div class="modal" id="editModal">
+<div class="modal-content">
+<h3>तक्रार व्यवस्थापन</h3>
+<p id="complaintDetails"></p>
+
+<label>तक्रारीचा स्टेटस</label>
+<select id="editStatus">
+<option value="Pending">Pending - प्रलंबित</option>
+<option value="In Progress">In Progress - काम सुरू</option>
+<option value="Solved">Solved - पूर्ण</option>
+</select>
+
+<label>Admin उत्तर / नोंद</label>
+<textarea id="adminReply" placeholder="तक्रारीबाबत उत्तर लिहा..."></textarea>
+
+<button onclick="saveUpdate()">💾 सेव्ह करा</button>
+<button class="secondary" onclick="closeModal()">बंद करा</button>
+</div>
+</div>
+
+<script type="module">
+import {auth,db} from "./firebase-config.js";
+import {onAuthStateChanged} from "https://www.gstatic.com/firebasejs/11.6.0/firebase-auth.js";
+import {
+ collection,getDocs,doc,getDoc,updateDoc,serverTimestamp
+} from "https://www.gstatic.com/firebasejs/11.6.0/firebase-firestore.js";
+
+let authorized=false;
+let complaints=[];
+let selectedId=null;
+
+const collectionRef=collection(db,"complaints");
+
+function msg(text){
+ document.getElementById("message").textContent=text;
+}
+
+function formatDate(value){
+ if(!value)return "-";
+ const d=typeof value.toDate==="function"?value.toDate():new Date(value);
+ return isNaN(d.getTime())?"-":d.toLocaleDateString("en-IN");
+}
+
+onAuthStateChanged(auth,async user=>{
+ if(!user){
+  location.href="admin-login.html";
+  return;
+ }
+ try{
+  const admin=await getDoc(doc(db,"admins",user.uid));
+  if(!admin.exists()||admin.data().active!==true){
+   await auth.signOut();
+   location.href="admin-login.html";
+   return;
+  }
+  authorized=true;
+  msg("Admin तपासणी पूर्ण.");
+  await loadComplaints();
+ }catch(e){
+  msg("तपासणी त्रुटी: "+e.message);
+ }
+});
+
+window.loadComplaints=async function(){
+ if(!authorized)return;
+ try{
+  msg("तक्रारी लोड होत आहेत...");
+  const snap=await getDocs(collectionRef);
+  complaints=[];
+  snap.forEach(d=>complaints.push({id:d.id,...d.data()}));
+
+  complaints.sort((a,b)=>{
+   const da=a.createdAt?.toMillis?.()||0;
+   const db=b.createdAt?.toMillis?.()||0;
+   return db-da;
+  });
+
+  updateStats();
+  renderComplaints();
+  msg("तक्रारी लोड झाल्या.");
+ }catch(e){
+  console.error(e);
+  msg("तक्रारी लोड करता आल्या नाहीत: "+e.message);
+ }
+};
+
+function updateStats(){
+ document.getElementById("total").textContent=complaints.length;
+ document.getElementById("pending").textContent=
+  complaints.filter(c=>(c.status||"Pending")==="Pending").length;
+ document.getElementById("progress").textContent=
+  complaints.filter(c=>c.status==="In Progress").length;
+ document.getElementById("solved").textContent=
+  complaints.filter(c=>c.status==="Solved").length;
+}
+
+window.renderComplaints=function(){
+ const search=document.getElementById("search").value.toLowerCase().trim();
+ const status=document.getElementById("statusFilter").value;
+ const category=document.getElementById("categoryFilter").value;
+
+ const filtered=complaints.filter(c=>{
+  const text=[c.name,c.mobile,c.id,c.message,c.complaintNo].join(" ").toLowerCase();
+  return (!search||text.includes(search))
+   &&(status==="all"||(c.status||"Pending")===status)
+   &&(category==="all"||c.category===category);
+ });
+
+ const tbody=document.getElementById("complaintList");
+ tbody.innerHTML="";
+
+ filtered.forEach(c=>{
+  const tr=document.createElement("tr");
+  const values=[
+   c.complaintNo||c.id.slice(0,8),
+   c.name||"-",
+   c.mobile||"-",
+   c.category||"-",
+   c.message||"-",
+   formatDate(c.createdAt),
+   c.status||"Pending"
+  ];
+
+  values.forEach((v,i)=>{
+   const td=document.createElement("td");
+   td.textContent=v;
+   if(i===6){
+    td.style.fontWeight="bold";
+    td.style.color=v==="Solved"?"#15803d":v==="In Progress"?"#c2410c":"#b91c1c";
+   }
+   tr.appendChild(td);
+  });
+
+  const action=document.createElement("td");
+  const btn=document.createElement("button");
+  btn.textContent="पहा / अपडेट";
+  btn.onclick=()=>openEdit(c.id);
+  action.appendChild(btn);
+  tr.appendChild(action);
+  tbody.appendChild(tr);
+ });
+
+ document.getElementById("countLabel").textContent=
+  "दिसणाऱ्या तक्रारी: "+filtered.length;
+};
+
+function openEdit(id){
+ const c=complaints.find(x=>x.id===id);
+ if(!c)return;
+ selectedId=id;
+
+ document.getElementById("complaintDetails").textContent=
+  "तक्रारदार: "+(c.name||"-")+
+  " | मोबाईल: "+(c.mobile||"-")+
+  " | तक्रार: "+(c.message||"-");
+
+ document.getElementById("editStatus").value=c.status||"Pending";
+ document.getElementById("adminReply").value=c.adminReply||"";
+ document.getElementById("editModal").style.display="block";
+}
+
+window.closeModal=function(){
+ document.getElementById("editModal").style.display="none";
+ selectedId=null;
+};
+
+window.saveUpdate=async function(){
+ if(!authorized||!selectedId)return;
+
+ const status=document.getElementById("editStatus").value;
+ const reply=document.getElementById("adminReply").value.trim();
+
+ try{
+  await updateDoc(doc(db,"complaints",selectedId),{
+   status,
+   adminReply:reply,
+   updatedAt:serverTimestamp(),
+   updatedBy:auth.currentUser.uid
+  });
+
+  closeModal();
+  msg("तक्रारीची माहिती अपडेट झाली.");
+  await loadComplaints();
+ }catch(e){
+  console.error(e);
+  msg("अपडेट करता आले नाही: "+e.message);
+ }
+};
+
+window.downloadCSV=function(){
+ const rows=[["तक्रार क्रमांक","नाव","मोबाईल","प्रकार","तक्रार","तारीख","स्टेटस","Admin उत्तर"]];
+
+ complaints.forEach(c=>{
+  rows.push([
+   c.complaintNo||c.id,
+   c.name||"",
+   c.mobile||"",
+   c.category||"",
+   c.message||"",
+   formatDate(c.createdAt),
+   c.status||"Pending",
+   c.adminReply||""
+  ]);
+ });
+
+ const csv="\uFEFF"+rows.map(row=>
+  row.map(v=>'"'+String(v??"").replace(/"/g,'""')+'"').join(",")
+ ).join("\n");
+
+ const blob=new Blob([csv],{type:"text/csv;charset=utf-8;"});
+ const url=URL.createObjectURL(blob);
+ const a=document.createElement("a");
+ a.href=url;
+ a.download="Digital-Wani-Complaints.csv";
+ a.click();
+ URL.revokeObjectURL(url);
+};
+</script>
+</body>
+</html>
