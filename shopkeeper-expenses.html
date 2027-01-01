@@ -1,0 +1,328 @@
+
+<!DOCTYPE html>
+<html lang="mr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#075985">
+<title>दुकान खर्च | Digital Wani</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;font-family:Arial,sans-serif;background:#f1f5f9;color:#172554}
+header{background:linear-gradient(135deg,#075985,#0284c7);color:white;padding:20px}
+header h2{margin:0}
+.container{max-width:850px;margin:auto;padding:15px}
+.card{background:white;padding:17px;border-radius:14px;margin:14px 0;box-shadow:0 3px 12px #0001}
+input,select,textarea{width:100%;padding:12px;border:1px solid #cbd5e1;border-radius:8px;margin:6px 0 12px;font-size:15px}
+label{font-weight:bold;font-size:14px}
+button,.linkbtn{border:0;border-radius:8px;padding:10px 14px;font-weight:bold;cursor:pointer;text-decoration:none;display:inline-block;margin:3px}
+.primary{background:#075985;color:white}
+.green{background:#15803d;color:white}
+.grey{background:#e2e8f0;color:#172554}
+.row{display:flex;justify-content:space-between;gap:10px;padding:7px 0;border-bottom:1px solid #e2e8f0}
+.expense{border:1px solid #cbd5e1;border-radius:12px;padding:14px;margin:12px 0}
+.expense h3{margin:0 0 8px;color:#075985}
+.stats{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.stat{background:#eff6ff;padding:13px;border-radius:10px}
+.stat strong{display:block;font-size:20px;margin-top:5px}
+#status{background:#e0f2fe;padding:12px;border-radius:9px}
+@media print{header,.no-print{display:none!important}.container{padding:0}.card{box-shadow:none}}
+</style>
+</head>
+<body>
+
+<header>
+<h2>💰 Digital Wani</h2>
+<p>दुकान खर्च व्यवस्थापन</p>
+</header>
+
+<div class="container">
+
+<div class="card">
+<h3>📊 खर्च सारांश</h3>
+<div class="stats">
+ <div class="stat">एकूण खर्च<strong id="totalExpense">₹0.00</strong></div>
+ <div class="stat">एकूण नोंदी<strong id="expenseCount">0</strong></div>
+ <div class="stat">या महिन्याचा खर्च<strong id="monthExpense">₹0.00</strong></div>
+ <div class="stat">या वर्षाचा खर्च<strong id="yearExpense">₹0.00</strong></div>
+</div>
+</div>
+
+<div class="card no-print">
+<h3>➕ नवीन खर्च नोंदवा</h3>
+
+<label>खर्चाचा प्रकार</label>
+<select id="category">
+<option value="माल खरेदी">माल खरेदी</option>
+<option value="दुकान भाडे">दुकान भाडे</option>
+<option value="वीज बिल">वीज बिल</option>
+<option value="कामगार पगार">कामगार पगार</option>
+<option value="वाहतूक">वाहतूक</option>
+<option value="दुरुस्ती">दुरुस्ती</option>
+<option value="इतर">इतर</option>
+</select>
+
+<label>खर्चाची रक्कम (₹)</label>
+<input type="number" id="amount" min="0.01" step="0.01" placeholder="रक्कम">
+
+<label>खर्चाची तारीख</label>
+<input type="date" id="date">
+
+<label>तपशील</label>
+<textarea id="details" rows="3" placeholder="खर्चाबद्दल माहिती"></textarea>
+
+<label>पेमेंट पद्धत</label>
+<select id="method">
+<option value="Cash">Cash</option>
+<option value="UPI">UPI</option>
+<option value="Bank">Bank</option>
+</select>
+
+<button class="primary" id="saveBtn">खर्च सेव्ह करा</button>
+</div>
+
+<div class="card">
+<h3>🔎 खर्च शोधा</h3>
+
+<label>महिना निवडा</label>
+<input type="month" id="monthFilter">
+
+<label>खर्चाचा प्रकार</label>
+<select id="categoryFilter">
+<option value="">सर्व प्रकार</option>
+<option value="माल खरेदी">माल खरेदी</option>
+<option value="दुकान भाडे">दुकान भाडे</option>
+<option value="वीज बिल">वीज बिल</option>
+<option value="कामगार पगार">कामगार पगार</option>
+<option value="वाहतूक">वाहतूक</option>
+<option value="दुरुस्ती">दुरुस्ती</option>
+<option value="इतर">इतर</option>
+</select>
+
+<input id="search" placeholder="तपशील किंवा खर्च शोधा...">
+
+<button class="grey" id="clearBtn">फिल्टर साफ करा</button>
+
+<div id="status">खर्च लोड होत आहे...</div>
+<div id="expenseList"></div>
+<button class="green no-print" id="printBtn">🖨️ खर्च प्रिंट करा</button>
+</div>
+
+<div class="no-print">
+<a class="linkbtn grey" href="shopkeeper-dashboard.html">← Dashboard</a>
+</div>
+
+</div>
+
+<script type="module">
+import {auth,db} from "./firebase-config.js";
+
+import {onAuthStateChanged} from "https://www.gstatic.com/firebasejs/11.6.0/firebase-auth.js";
+
+import {
+ collection,doc,addDoc,getDocs,getDoc,query,where,
+ serverTimestamp
+} from "https://www.gstatic.com/firebasejs/11.6.0/firebase-firestore.js";
+
+const $=id=>document.getElementById(id);
+let currentUser=null;
+let allExpenses=[];
+
+const today=new Date();
+$("date").value=[
+ today.getFullYear(),
+ String(today.getMonth()+1).padStart(2,"0"),
+ String(today.getDate()).padStart(2,"0")
+].join("-");
+
+$("monthFilter").value=today.getFullYear()+"-"+
+ String(today.getMonth()+1).padStart(2,"0");
+
+function money(value){
+ return "₹"+Number(value||0).toFixed(2);
+}
+
+function render(){
+ const month=$("monthFilter").value;
+ const category=$("categoryFilter").value;
+ const search=$("search").value.trim().toLowerCase();
+
+ const filtered=allExpenses.filter(e=>{
+  const text=[e.category,e.details,e.method].join(" ").toLowerCase();
+  return (!month||(e.date||"").startsWith(month))
+   &&(!category||e.category===category)
+   &&(!search||text.includes(search));
+ });
+
+ const now=new Date();
+ const currentMonth=now.getFullYear()+"-"+
+  String(now.getMonth()+1).padStart(2,"0");
+ const currentYear=String(now.getFullYear());
+
+ const total=allExpenses.reduce((s,e)=>s+(Number(e.amount)||0),0);
+ const monthly=allExpenses
+  .filter(e=>(e.date||"").startsWith(currentMonth))
+  .reduce((s,e)=>s+(Number(e.amount)||0),0);
+ const yearly=allExpenses
+  .filter(e=>(e.date||"").startsWith(currentYear))
+  .reduce((s,e)=>s+(Number(e.amount)||0),0);
+
+ $("totalExpense").textContent=money(total);
+ $("monthExpense").textContent=money(monthly);
+ $("yearExpense").textContent=money(yearly);
+ $("expenseCount").textContent=allExpenses.length;
+
+ $("expenseList").replaceChildren();
+
+ if(!filtered.length){
+  const p=document.createElement("p");
+  p.textContent="या फिल्टरमध्ये खर्चाची नोंद सापडली नाही.";
+  $("expenseList").appendChild(p);
+ }else{
+  filtered.sort((a,b)=>(b.date||"").localeCompare(a.date||""));
+
+  filtered.forEach(e=>{
+   const box=document.createElement("div");
+   box.className="expense";
+
+   const h=document.createElement("h3");
+   h.textContent=e.category||"खर्च";
+   box.appendChild(h);
+
+   const details=[
+    ["तारीख",e.date],
+    ["रक्कम",money(e.amount)],
+    ["पेमेंट",e.method],
+    ["तपशील",e.details||"-"]
+   ];
+
+   details.forEach(([label,value])=>{
+    const row=document.createElement("div");
+    row.className="row";
+    const a=document.createElement("span");
+    a.textContent=label;
+    const b=document.createElement("strong");
+    b.textContent=value??"-";
+    row.append(a,b);
+    box.appendChild(row);
+   });
+
+   $("expenseList").appendChild(box);
+  });
+ }
+
+ $("status").textContent="दाखवलेल्या नोंदी: "+filtered.length+
+  " | फिल्टर केलेला खर्च: "+
+  money(filtered.reduce((s,e)=>s+(Number(e.amount)||0),0));
+}
+
+async function loadExpenses(){
+ try{
+  const q=query(
+   collection(db,"shopkeeperExpenses"),
+   where("shopkeeperId","==",currentUser.uid)
+  );
+
+  const snap=await getDocs(q);
+  allExpenses=snap.docs.map(d=>({id:d.id,...d.data()}));
+
+  $("status").textContent="एकूण "+allExpenses.length+" खर्च नोंदी मिळाल्या.";
+  render();
+
+ }catch(error){
+  console.error(error);
+  $("status").textContent="खर्च लोड झाला नाही. Firestore Rules तपासा.";
+ }
+}
+
+$("saveBtn").addEventListener("click",async()=>{
+ const category=$("category").value;
+ const amount=Number($("amount").value);
+ const date=$("date").value;
+ const details=$("details").value.trim();
+ const method=$("method").value;
+
+ if(!Number.isFinite(amount)||amount<=0){
+  alert("योग्य खर्चाची रक्कम टाका.");
+  return;
+ }
+
+ if(!date){
+  alert("खर्चाची तारीख निवडा.");
+  return;
+ }
+
+ $("saveBtn").disabled=true;
+
+ try{
+  await addDoc(collection(db,"shopkeeperExpenses"),{
+   shopkeeperId:currentUser.uid,
+   category,amount,date,details,method,
+   createdAt:serverTimestamp()
+  });
+
+  $("amount").value="";
+  $("details").value="";
+  $("date").value=[
+   today.getFullYear(),
+   String(today.getMonth()+1).padStart(2,"0"),
+   String(today.getDate()).padStart(2,"0")
+  ].join("-");
+
+  alert("खर्चाची नोंद सेव्ह झाली.");
+  await loadExpenses();
+
+ }catch(error){
+  console.error(error);
+  alert("खर्च सेव्ह झाला नाही. Firestore Rules तपासणे आवश्यक आहे.");
+ }finally{
+  $("saveBtn").disabled=false;
+ }
+});
+
+$("monthFilter").addEventListener("change",render);
+$("categoryFilter").addEventListener("change",render);
+$("search").addEventListener("input",render);
+
+$("clearBtn").addEventListener("click",()=>{
+ $("monthFilter").value="";
+ $("categoryFilter").value="";
+ $("search").value="";
+ render();
+});
+
+$("printBtn").addEventListener("click",()=>window.print());
+
+onAuthStateChanged(auth,async user=>{
+ if(!user){
+  location.replace("shopkeeper-login.html");
+  return;
+ }
+
+ currentUser=user;
+
+ try{
+  const profile=await getDoc(doc(db,"shopkeepers",user.uid));
+
+  if(!profile.exists()){
+   $("status").textContent="दुकानदाराची माहिती सापडली नाही.";
+   return;
+  }
+
+  const data=profile.data();
+
+  if(data.approval!=="approved"||data.membership!=="active"){
+   $("status").textContent="Admin मंजुरी आणि सक्रिय सदस्यत्व आवश्यक आहे.";
+   return;
+  }
+
+  await loadExpenses();
+
+ }catch(error){
+  console.error(error);
+  $("status").textContent="माहिती मिळवताना अडचण आली.";
+ }
+});
+</script>
+</body>
+</html>
