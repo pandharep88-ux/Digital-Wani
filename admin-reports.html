@@ -1,0 +1,418 @@
+
+<!DOCTYPE html>
+<html lang="mr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Digital Wani - Reports</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;font-family:Arial,sans-serif;background:#f1f5f9;color:#172033}
+header{background:linear-gradient(135deg,#123b72,#087e8b);color:white;padding:22px 16px}
+header h2{margin:0 0 6px}
+header p{margin:0;font-size:14px}
+.container{max-width:1150px;margin:20px auto;padding:0 14px}
+.actions{display:flex;gap:10px;flex-wrap:wrap;margin-bottom:16px}
+button{border:0;border-radius:9px;padding:11px 15px;background:#087e8b;color:white;font-weight:bold;cursor:pointer}
+button.secondary{background:#334155}
+.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(155px,1fr));gap:12px;margin-bottom:18px}
+.card{background:white;padding:17px;border-radius:13px;box-shadow:0 2px 9px #0000000d}
+.card small{color:#64748b}
+.card h2{font-size:27px;margin:9px 0 0;color:#075985}
+.section{background:white;padding:17px;border-radius:13px;margin:16px 0;box-shadow:0 2px 9px #0000000d}
+.section h3{margin:0 0 14px}
+table{width:100%;border-collapse:collapse;min-width:650px}
+th,td{padding:11px;border-bottom:1px solid #e2e8f0;text-align:left;font-size:14px}
+th{background:#eaf2f8}
+.table-wrap{overflow-x:auto}
+.filters{display:flex;gap:10px;flex-wrap:wrap;margin-bottom:14px}
+input,select{padding:11px;border:1px solid #cbd5e1;border-radius:8px;background:white}
+#message{padding:12px;background:#e0f2fe;border-radius:8px;margin-bottom:12px}
+.green{color:#15803d;font-weight:bold}
+.orange{color:#c2410c;font-weight:bold}
+.red{color:#b91c1c;font-weight:bold}
+@media print{
+.actions,.filters,button{display:none!important}
+body{background:white}
+.section,.card{box-shadow:none;border:1px solid #ddd}
+}
+</style>
+</head>
+<body>
+
+<header>
+  <h2>📊 Digital Wani - Reports</h2>
+  <p>नोंदणी, सदस्यत्व आणि पेमेंट अहवाल</p>
+</header>
+
+<div class="container">
+
+  <div class="actions">
+    <button onclick="loadReports()">🔄 अहवाल Refresh</button>
+    <button onclick="downloadCSV()">⬇ CSV डाउनलोड</button>
+    <button class="secondary" onclick="window.print()">🖨 प्रिंट / PDF</button>
+    <button class="secondary" onclick="location.href='admin-dashboard.html'">⬅ Dashboard</button>
+  </div>
+
+  <div id="message">अहवाल लोड होत आहे...</div>
+
+  <div class="cards">
+    <div class="card"><small>एकूण नागरिक</small><h2 id="citizenCount">0</h2></div>
+    <div class="card"><small>एकूण दुकानदार</small><h2 id="shopkeeperCount">0</h2></div>
+    <div class="card"><small>एकूण शेतकरी</small><h2 id="farmerCount">0</h2></div>
+    <div class="card"><small>एकूण व्यावसायिक</small><h2 id="professionalCount">0</h2></div>
+    <div class="card"><small>एकूण मजूर</small><h2 id="workerCount">0</h2></div>
+    <div class="card"><small>एकूण नोंदणी</small><h2 id="totalCount">0</h2></div>
+  </div>
+
+  <div class="cards">
+    <div class="card"><small>सक्रिय सदस्यत्व</small><h2 id="activeCount">0</h2></div>
+    <div class="card"><small>प्रलंबित सदस्यत्व</small><h2 id="pendingCount">0</h2></div>
+    <div class="card"><small>मुदत संपलेले सदस्य</small><h2 id="expiredCount">0</h2></div>
+    <div class="card"><small>या महिन्यातील नोंदणी</small><h2 id="monthRegistration">0</h2></div>
+    <div class="card"><small>एकूण नोंदवलेले पेमेंट</small><h2 id="paymentTotal">₹0</h2></div>
+    <div class="card"><small>या महिन्यातील पेमेंट</small><h2 id="monthPayment">₹0</h2></div>
+  </div>
+
+  <div class="section">
+    <h3>📋 प्रकारानुसार नोंदणी अहवाल</h3>
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr><th>सदस्य प्रकार</th><th>एकूण</th><th>सक्रिय</th><th>प्रलंबित</th><th>मुदत संपलेले</th></tr>
+        </thead>
+        <tbody id="categoryTable"></tbody>
+      </table>
+    </div>
+  </div>
+
+  <div class="section">
+    <h3>💰 पेमेंट पद्धतीनुसार अहवाल</h3>
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th>पेमेंट पद्धत</th><th>एकूण रक्कम</th><th>पेमेंट संख्या</th></tr></thead>
+        <tbody id="methodTable"></tbody>
+      </table>
+    </div>
+    <p><small>टीप: येथे फक्त Admin ने पेमेंट नोंदवलेली रक्कम मोजली जाते. नियोजित सदस्यत्व फी यात धरली जात नाही.</small></p>
+  </div>
+
+  <div class="section">
+    <h3>🔎 सदस्य शोध</h3>
+    <div class="filters">
+      <input id="searchInput" placeholder="नाव / मोबाईल / गाव शोधा" oninput="renderMembers()">
+      <select id="typeFilter" onchange="renderMembers()">
+        <option value="all">सर्व प्रकार</option>
+        <option value="नागरिक">नागरिक</option>
+        <option value="दुकानदार">दुकानदार</option>
+        <option value="शेतकरी">शेतकरी</option>
+        <option value="व्यावसायिक">व्यावसायिक</option>
+        <option value="मजूर">मजूर</option>
+      </select>
+      <select id="statusFilter" onchange="renderMembers()">
+        <option value="all">सर्व सदस्यत्व</option>
+        <option value="active">सक्रिय</option>
+        <option value="pending">प्रलंबित</option>
+        <option value="expired">मुदत संपलेले</option>
+        <option value="basic">Basic</option>
+      </select>
+    </div>
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>नाव</th><th>प्रकार</th><th>मोबाईल</th><th>गाव</th><th>मंजुरी</th><th>सदस्यत्व</th><th>नोंदणी तारीख</th>
+          </tr>
+        </thead>
+        <tbody id="memberTable"></tbody>
+      </table>
+    </div>
+    <p id="memberCountLabel"></p>
+  </div>
+
+</div>
+
+<script type="module">
+import { auth, db } from "./firebase-config.js";
+import { onAuthStateChanged } from "https://www.gstatic.com/firebasejs/11.6.0/firebase-auth.js";
+import {
+  collection, getDocs, doc, getDoc
+} from "https://www.gstatic.com/firebasejs/11.6.0/firebase-firestore.js";
+
+const collections = [
+  {key:"citizens", label:"नागरिक"},
+  {key:"shopkeepers", label:"दुकानदार"},
+  {key:"farmers", label:"शेतकरी"},
+  {key:"professionals", label:"व्यावसायिक"},
+  {key:"workers", label:"मजूर"}
+];
+
+let allMembers = [];
+let allPayments = [];
+let authorized = false;
+
+function dateValue(value){
+  if(!value) return null;
+  if(typeof value.toDate === "function") return value.toDate();
+  if(typeof value === "string"){
+    const d = new Date(value);
+    return isNaN(d.getTime()) ? null : d;
+  }
+  if(value instanceof Date) return value;
+  return null;
+}
+
+function formatDate(value){
+  const d = dateValue(value);
+  return d ? d.toLocaleDateString("en-IN") : "-";
+}
+
+function money(value){
+  return "₹" + Number(value || 0).toLocaleString("en-IN");
+}
+
+function membershipStatus(member){
+  const status = String(member.membership || "pending").toLowerCase();
+  if(status === "basic") return "basic";
+
+  const end = dateValue(member.membershipEnd);
+  if(end && end < new Date()) return "expired";
+
+  if(status === "expired") return "expired";
+  if(status === "active") return "active";
+  return "pending";
+}
+
+function approvalStatus(member, type){
+  if(type === "नागरिक") return "लागू नाही";
+  const a = String(member.approval || "pending").toLowerCase();
+  if(a === "approved") return "मंजूर";
+  if(a === "rejected") return "नामंजूर";
+  return "प्रलंबित";
+}
+
+function setMessage(msg){
+  document.getElementById("message").textContent = msg;
+}
+
+onAuthStateChanged(auth, async user => {
+  if(!user){
+    location.href = "admin-login.html";
+    return;
+  }
+
+  try{
+    const adminSnap = await getDoc(doc(db,"admins",user.uid));
+    if(!adminSnap.exists() || adminSnap.data().active !== true){
+      await auth.signOut();
+      location.href = "admin-login.html";
+      return;
+    }
+
+    authorized = true;
+    await loadReports();
+  }catch(error){
+    console.error(error);
+    setMessage("Admin तपासणी अयशस्वी: " + error.message);
+  }
+});
+
+window.loadReports = async function(){
+  if(!authorized) return;
+
+  setMessage("अहवाल लोड होत आहे...");
+
+  try{
+    allMembers = [];
+    allPayments = [];
+
+    for(const item of collections){
+      const snap = await getDocs(collection(db,item.key));
+      snap.forEach(d => {
+        allMembers.push({
+          id:d.id,
+          type:item.label,
+          ...d.data()
+        });
+      });
+    }
+
+    const paymentSnap = await getDocs(collection(db,"payments"));
+    paymentSnap.forEach(d => allPayments.push({id:d.id,...d.data()}));
+
+    updateSummary();
+    renderCategoryTable();
+    renderPaymentMethods();
+    renderMembers();
+
+    setMessage("अहवाल यशस्वीरीत्या लोड झाला.");
+  }catch(error){
+    console.error(error);
+    setMessage("अहवाल लोड करताना त्रुटी: " + error.message);
+  }
+};
+
+function updateSummary(){
+  const count = type => allMembers.filter(m => m.type === type).length;
+
+  document.getElementById("citizenCount").textContent = count("नागरिक");
+  document.getElementById("shopkeeperCount").textContent = count("दुकानदार");
+  document.getElementById("farmerCount").textContent = count("शेतकरी");
+  document.getElementById("professionalCount").textContent = count("व्यावसायिक");
+  document.getElementById("workerCount").textContent = count("मजूर");
+  document.getElementById("totalCount").textContent = allMembers.length;
+
+  const active = allMembers.filter(m => membershipStatus(m)==="active").length;
+  const pending = allMembers.filter(m => membershipStatus(m)==="pending").length;
+  const expired = allMembers.filter(m => membershipStatus(m)==="expired").length;
+
+  document.getElementById("activeCount").textContent = active;
+  document.getElementById("pendingCount").textContent = pending;
+  document.getElementById("expiredCount").textContent = expired;
+
+  const now = new Date();
+  const month = now.getMonth();
+  const year = now.getFullYear();
+
+  const monthlyRegs = allMembers.filter(m => {
+    const d = dateValue(m.createdAt);
+    return d && d.getMonth()===month && d.getFullYear()===year;
+  }).length;
+
+  document.getElementById("monthRegistration").textContent = monthlyRegs;
+
+  const totalPayments = allPayments.reduce((sum,p)=>sum+Number(p.amount||0),0);
+  const monthlyPayments = allPayments.filter(p => {
+    const d = dateValue(p.date) || dateValue(p.createdAt);
+    return d && d.getMonth()===month && d.getFullYear()===year;
+  }).reduce((sum,p)=>sum+Number(p.amount||0),0);
+
+  document.getElementById("paymentTotal").textContent = money(totalPayments);
+  document.getElementById("monthPayment").textContent = money(monthlyPayments);
+}
+
+function renderCategoryTable(){
+  const tbody = document.getElementById("categoryTable");
+  tbody.innerHTML = "";
+
+  for(const item of collections){
+    const list = allMembers.filter(m=>m.type===item.label);
+    const active = list.filter(m=>membershipStatus(m)==="active").length;
+    const pending = list.filter(m=>membershipStatus(m)==="pending").length;
+    const expired = list.filter(m=>membershipStatus(m)==="expired").length;
+
+    const tr = document.createElement("tr");
+    [item.label,list.length,active,pending,expired].forEach(value=>{
+      const td = document.createElement("td");
+      td.textContent = value;
+      tr.appendChild(td);
+    });
+    tbody.appendChild(tr);
+  }
+}
+
+function renderPaymentMethods(){
+  const methods = ["Cash","UPI","Bank"];
+  const tbody = document.getElementById("methodTable");
+  tbody.innerHTML = "";
+
+  methods.forEach(method=>{
+    const list = allPayments.filter(p=>String(p.method||"").toLowerCase()===method.toLowerCase());
+    const total = list.reduce((sum,p)=>sum+Number(p.amount||0),0);
+
+    const tr = document.createElement("tr");
+    [method,money(total),list.length].forEach(value=>{
+      const td = document.createElement("td");
+      td.textContent = value;
+      tr.appendChild(td);
+    });
+    tbody.appendChild(tr);
+  });
+}
+
+window.renderMembers = function(){
+  const search = document.getElementById("searchInput").value.trim().toLowerCase();
+  const type = document.getElementById("typeFilter").value;
+  const status = document.getElementById("statusFilter").value;
+
+  const filtered = allMembers.filter(m=>{
+    const text = [m.name,m.mobile,m.village,m.email,m.shopName,m.businessName,m.workType]
+      .join(" ").toLowerCase();
+
+    return (!search || text.includes(search))
+      && (type==="all" || m.type===type)
+      && (status==="all" || membershipStatus(m)===status);
+  });
+
+  const tbody = document.getElementById("memberTable");
+  tbody.innerHTML = "";
+
+  filtered.forEach(m=>{
+    const tr = document.createElement("tr");
+    const values = [
+      m.name || m.shopName || m.businessName || "-",
+      m.type,
+      m.mobile || "-",
+      m.village || "-",
+      approvalStatus(m,m.type),
+      membershipStatus(m),
+      formatDate(m.createdAt)
+    ];
+
+    values.forEach((value,index)=>{
+      const td = document.createElement("td");
+      td.textContent = value;
+      if(index===5){
+        if(value==="active") td.className="green";
+        if(value==="pending") td.className="orange";
+        if(value==="expired") td.className="red";
+        if(value==="basic") td.className="green";
+      }
+      tr.appendChild(td);
+    });
+
+    tbody.appendChild(tr);
+  });
+
+  document.getElementById("memberCountLabel").textContent =
+    "एकूण " + filtered.length + " सदस्य दिसत आहेत.";
+};
+
+window.downloadCSV = function(){
+  if(!allMembers.length){
+    alert("डाउनलोड करण्यासाठी नोंदणी उपलब्ध नाही.");
+    return;
+  }
+
+  const rows = [
+    ["नाव","प्रकार","मोबाईल","गाव","ईमेल","मंजुरी","सदस्यत्व","नोंदणी तारीख"]
+  ];
+
+  allMembers.forEach(m=>{
+    rows.push([
+      m.name || m.shopName || m.businessName || "",
+      m.type,
+      m.mobile || "",
+      m.village || "",
+      m.email || "",
+      approvalStatus(m,m.type),
+      membershipStatus(m),
+      formatDate(m.createdAt)
+    ]);
+  });
+
+  const csv = "\uFEFF" + rows.map(row =>
+    row.map(value => '"' + String(value ?? "").replace(/"/g,'""') + '"').join(",")
+  ).join("\n");
+
+  const blob = new Blob([csv],{type:"text/csv;charset=utf-8;"});
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = "Digital-Wani-Member-Report.csv";
+  a.click();
+  URL.revokeObjectURL(url);
+};
+</script>
+</body>
+</html>
