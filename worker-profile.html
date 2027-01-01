@@ -1,0 +1,145 @@
+<!DOCTYPE html>
+<html lang="mr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#7c2d12">
+<title>मजूर प्रोफाइल | Digital Wani</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;font-family:Arial,sans-serif;background:#fff7ed;color:#431407}
+header{background:linear-gradient(135deg,#7c2d12,#ea580c);color:white;padding:22px;text-align:center}
+main{max-width:650px;margin:20px auto;padding:15px}
+.card{background:white;border-radius:15px;padding:20px;box-shadow:0 3px 14px #0001}
+h3{color:#9a3412;border-bottom:1px solid #fed7aa;padding-bottom:10px}
+.item{padding:12px 0;border-bottom:1px solid #eee;display:flex;justify-content:space-between;gap:12px}
+.item span:first-child{color:#64748b}
+.item span:last-child{font-weight:bold;text-align:right;overflow-wrap:anywhere}
+.status{padding:12px;border-radius:9px;background:#ffedd5;margin:12px 0}
+button{border:0;padding:12px 17px;border-radius:9px;background:#9a3412;color:white;font-size:15px;cursor:pointer;margin:5px}
+button:disabled{opacity:.6}
+#message{color:#b91c1c}
+footer{text-align:center;color:#64748b;padding:20px}
+</style>
+</head>
+<body>
+
+<header>
+<h2>👷 Digital Wani</h2>
+<p>माझे मजूर प्रोफाइल</p>
+</header>
+
+<main>
+<div class="card">
+<h3>वैयक्तिक माहिती</h3>
+<div class="item"><span>पूर्ण नाव</span><span id="name">—</span></div>
+<div class="item"><span>मोबाईल</span><span id="mobile">—</span></div>
+<div class="item"><span>ईमेल</span><span id="email">—</span></div>
+<div class="item"><span>कामाचा प्रकार</span><span id="workType">—</span></div>
+<div class="item"><span>अनुभव</span><span id="experience">—</span></div>
+<div class="item"><span>रोजंदारी</span><span id="dailyWage">—</span></div>
+
+<h3>पत्ता</h3>
+<div class="item"><span>गाव</span><span id="village">—</span></div>
+<div class="item"><span>तालुका</span><span id="taluka">—</span></div>
+<div class="item"><span>जिल्हा</span><span id="district">—</span></div>
+<div class="item"><span>पत्ता</span><span id="address">—</span></div>
+
+<h3>खाते व सदस्यत्व</h3>
+<div class="status" id="approval">मंजुरी: तपासत आहे...</div>
+<div class="status" id="membership">सदस्यत्व: तपासत आहे...</div>
+<div class="item"><span>सदस्यत्व सुरू</span><span id="startDate">—</span></div>
+<div class="item"><span>सदस्यत्व समाप्त</span><span id="endDate">—</span></div>
+
+<p id="message"></p>
+
+<button onclick="location.href='worker-dashboard.html'">डॅशबोर्ड</button>
+<button id="logout">लॉगआउट</button>
+</div>
+</main>
+
+<footer>Digital Wani | आपला तालुका • आपली माणसं • आपला व्यवसाय</footer>
+
+<script type="module">
+import {auth,db} from "./firebase-config.js";
+import {onAuthStateChanged,signOut} from "https://www.gstatic.com/firebasejs/11.6.0/firebase-auth.js";
+import {doc,getDoc} from "https://www.gstatic.com/firebasejs/11.6.0/firebase-firestore.js";
+
+const $=id=>document.getElementById(id);
+let currentUser=null;
+
+function show(id,value){
+$(id).textContent=value===undefined||value===null||value===""?"—":String(value);
+}
+
+function dateText(value){
+if(!value)return "—";
+const d=value.toDate?value.toDate():new Date(value);
+return isNaN(d.getTime())?"—":d.toLocaleDateString("en-IN");
+}
+
+onAuthStateChanged(auth,async user=>{
+currentUser=user;
+
+if(!user){
+location.href="worker-login.html";
+return;
+}
+
+try{
+const snap=await getDoc(doc(db,"workers",user.uid));
+
+if(!snap.exists()||snap.data().role!=="worker"){
+$("message").textContent="मजूर खाते सापडले नाही.";
+return;
+}
+
+const p=snap.data();
+
+show("name",p.name);
+show("mobile",p.mobile);
+show("email",p.email||user.email);
+show("workType",p.workType);
+show("experience",p.experience!==undefined?p.experience+" वर्षे":"—");
+show("dailyWage",p.dailyWage!==undefined?"₹"+p.dailyWage:"—");
+show("village",p.village);
+show("taluka",p.taluka);
+show("district",p.district);
+show("address",p.address);
+
+const approval={
+pending:"मंजुरी प्रलंबित",
+approved:"मंजूर",
+rejected:"नामंजूर"
+};
+
+const membership={
+pending:"प्रलंबित",
+active:"सक्रिय",
+expired:"मुदत संपली"
+};
+
+show("approval","मंजुरी: "+(approval[p.approval]||p.approval||"—"));
+show("membership","सदस्यत्व: "+(membership[p.membership]||p.membership||"—"));
+show("startDate",dateText(p.membershipStart));
+show("endDate",dateText(p.membershipEnd));
+
+}catch(e){
+$("message").textContent="माहिती लोड झाली नाही. कृपया पुन्हा प्रयत्न करा.";
+}
+});
+
+$("logout").onclick=async()=>{
+if(!currentUser)return;
+$("logout").disabled=true;
+try{
+await signOut(auth);
+location.href="worker-login.html";
+}catch(e){
+$("message").textContent="लॉगआउट झाले नाही.";
+$("logout").disabled=false;
+}
+};
+</script>
+</body>
+</html>
