@@ -1,0 +1,392 @@
+
+<!DOCTYPE html>
+<html lang="mr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#075985">
+<title>उधारी व्यवस्थापन | Digital Wani</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;font-family:Arial,sans-serif;background:#f1f5f9;color:#172554}
+header{background:linear-gradient(135deg,#075985,#0284c7);color:white;padding:20px}
+header h2{margin:0}
+.container{max-width:900px;margin:auto;padding:15px}
+.card{background:white;padding:17px;border-radius:14px;margin:14px 0;box-shadow:0 3px 12px #0001}
+.stats{display:grid;grid-template-columns:repeat(2,1fr);gap:10px}
+.stat{background:#eff6ff;padding:14px;border-radius:10px}
+.stat span{font-size:13px;color:#475569}
+.stat strong{display:block;font-size:21px;margin-top:7px}
+input,select{width:100%;padding:12px;border:1px solid #cbd5e1;border-radius:8px;margin:6px 0 12px;font-size:15px}
+label{font-weight:bold;font-size:14px}
+button,.linkbtn{border:0;border-radius:8px;padding:11px 15px;font-weight:bold;cursor:pointer;text-decoration:none;display:inline-block;margin:3px}
+.primary{background:#075985;color:white}
+.green{background:#15803d;color:white}
+.grey{background:#e2e8f0;color:#172554}
+.credit{background:#fff;border:1px solid #cbd5e1;border-radius:12px;padding:15px;margin:12px 0}
+.credit h3{margin:0 0 10px;color:#075985}
+.row{display:flex;justify-content:space-between;gap:10px;padding:8px 0;border-bottom:1px solid #e2e8f0}
+.small{font-size:13px;color:#64748b}
+#status{background:#e0f2fe;padding:12px;border-radius:9px}
+@media print{header,.no-print{display:none!important}.container{padding:0}.card{box-shadow:none}}
+</style>
+</head>
+<body>
+
+<header>
+<h2>💳 Digital Wani</h2>
+<p>दुकान ग्राहक उधारी व्यवस्थापन</p>
+</header>
+
+<div class="container">
+
+<div class="card">
+<h3>📊 उधारी सारांश</h3>
+<div class="stats">
+ <div class="stat">
+  <span>एकूण बाकी उधारी</span>
+  <strong id="totalDue">₹0.00</strong>
+ </div>
+ <div class="stat">
+  <span>बाकी असलेली बिले</span>
+  <strong id="dueCount">0</strong>
+ </div>
+ <div class="stat">
+  <span>एकूण जमा उधारी</span>
+  <strong id="totalCollected">₹0.00</strong>
+ </div>
+ <div class="stat">
+  <span>एकूण ग्राहक</span>
+  <strong id="customerCount">0</strong>
+ </div>
+</div>
+</div>
+
+<div class="card no-print">
+<h3>🔎 ग्राहकाची उधारी शोधा</h3>
+<input id="search" placeholder="ग्राहकाचे नाव, मोबाइल किंवा बिल क्रमांक">
+<button class="grey" id="clearBtn">शोध साफ करा</button>
+</div>
+
+<div class="card">
+<h3>📋 बाकी असलेली बिले</h3>
+<div id="creditList">माहिती लोड होत आहे...</div>
+</div>
+
+<div class="card">
+<h3>📜 जमा रकमेचा इतिहास</h3>
+<div id="paymentHistory">माहिती लोड होत आहे...</div>
+</div>
+
+<div class="no-print">
+<button class="green" id="printBtn">🖨️ प्रिंट करा</button>
+<a class="linkbtn grey" href="shopkeeper-dashboard.html">← Dashboard</a>
+</div>
+
+<div id="status">माहिती लोड होत आहे...</div>
+</div>
+
+<script type="module">
+import {auth,db} from "./firebase-config.js";
+
+import {
+ onAuthStateChanged
+} from "https://www.gstatic.com/firebasejs/11.6.0/firebase-auth.js";
+
+import {
+ collection,query,where,getDocs,doc,getDoc,addDoc,serverTimestamp
+} from "https://www.gstatic.com/firebasejs/11.6.0/firebase-firestore.js";
+
+const $=id=>document.getElementById(id);
+
+let currentUser=null;
+let bills=[];
+let payments=[];
+let busy=false;
+
+function money(value){
+ return "₹"+Number(value||0).toFixed(2);
+}
+
+function safe(value){
+ return String(value??"");
+}
+
+function getPaidForBill(billId){
+ return payments
+  .filter(p=>p.billId===billId)
+  .reduce((sum,p)=>sum+Number(p.amount||0),0);
+}
+
+function getDue(bill){
+ const originalDue=Math.max(0,Number(bill.balance||0));
+ const collected=getPaidForBill(bill.id);
+ return Math.max(0,originalDue-collected);
+}
+
+function render(){
+ const search=$("search").value.trim().toLowerCase();
+
+ const dueBills=bills.filter(b=>getDue(b)>0.009);
+
+ const filtered=dueBills.filter(b=>{
+  const text=[
+   b.customerName,
+   b.mobile,
+   b.billNo
+  ].join(" ").toLowerCase();
+
+  return !search||text.includes(search);
+ });
+
+ const totalDue=dueBills.reduce((s,b)=>s+getDue(b),0);
+ const totalCollected=payments.reduce((s,p)=>s+Number(p.amount||0),0);
+
+ const customers=new Set(
+  dueBills.map(b=>b.mobile||b.customerName||b.id)
+ );
+
+ $("totalDue").textContent=money(totalDue);
+ $("dueCount").textContent=dueBills.length;
+ $("totalCollected").textContent=money(totalCollected);
+ $("customerCount").textContent=customers.size;
+
+ $("creditList").replaceChildren();
+
+ if(!filtered.length){
+  const p=document.createElement("p");
+  p.textContent="बाकी उधारी सापडली नाही.";
+  $("creditList").appendChild(p);
+ }else{
+  filtered.sort((a,b)=>(b.date||"").localeCompare(a.date||""));
+
+  filtered.forEach(b=>{
+   const box=document.createElement("div");
+   box.className="credit";
+
+   const h=document.createElement("h3");
+   h.textContent=b.customerName||"ग्राहकाचे नाव उपलब्ध नाही";
+   box.appendChild(h);
+
+   const fields=[
+    ["मोबाइल",b.mobile||"-"],
+    ["बिल क्रमांक",b.billNo||"-"],
+    ["बिल तारीख",b.date||"-"],
+    ["बिलाची रक्कम",money(b.total)],
+    ["बिलावर आधी जमा",money(b.received)],
+    ["उधारी जमा नोंदी",money(getPaidForBill(b.id))],
+    ["बाकी रक्कम",money(getDue(b))]
+   ];
+
+   fields.forEach(([name,value])=>{
+    const row=document.createElement("div");
+    row.className="row";
+
+    const left=document.createElement("span");
+    left.textContent=name;
+
+    const right=document.createElement("strong");
+    right.textContent=value;
+
+    row.append(left,right);
+    box.appendChild(row);
+   });
+
+   const btn=document.createElement("button");
+   btn.className="primary";
+   btn.textContent="उधारी जमा करा";
+
+   btn.addEventListener("click",()=>collectPayment(b));
+
+   box.appendChild(btn);
+   $("creditList").appendChild(box);
+  });
+ }
+
+ $("paymentHistory").replaceChildren();
+
+ const sorted=[...payments].sort((a,b)=>{
+  return (b.date||"").localeCompare(a.date||"");
+ });
+
+ if(!sorted.length){
+  const p=document.createElement("p");
+  p.textContent="अजून जमा रकमेची नोंद नाही.";
+  $("paymentHistory").appendChild(p);
+ }else{
+  sorted.forEach(p=>{
+   const box=document.createElement("div");
+   box.className="credit";
+
+   const h=document.createElement("strong");
+   h.textContent=p.customerName||"ग्राहक";
+   box.appendChild(h);
+
+   const details=[
+    "बिल: "+safe(p.billNo),
+    "तारीख: "+safe(p.date),
+    "पद्धत: "+safe(p.method),
+    "जमा रक्कम: "+money(p.amount)
+   ];
+
+   details.forEach(t=>{
+    const line=document.createElement("div");
+    line.className="row";
+    line.textContent=t;
+    box.appendChild(line);
+   });
+
+   $("paymentHistory").appendChild(box);
+  });
+ }
+}
+
+async function collectPayment(bill){
+ if(busy)return;
+
+ const due=getDue(bill);
+
+ if(due<=0.009){
+  alert("या बिलाची उधारी पूर्ण जमा झाली आहे.");
+  return;
+ }
+
+ const input=prompt(
+  "ग्राहकाकडून किती रक्कम मिळाली?\\nबाकी: "+money(due)
+ );
+
+ if(input===null)return;
+
+ const amount=Number(input);
+
+ if(!Number.isFinite(amount)||amount<=0){
+  alert("योग्य रक्कम टाका.");
+  return;
+ }
+
+ if(amount>due+0.001){
+  alert("जमा रक्कम बाकी रकमेपेक्षा जास्त असू शकत नाही.");
+  return;
+ }
+
+ const method=prompt("पेमेंट पद्धत लिहा: Cash, UPI किंवा Bank","Cash");
+
+ if(method===null)return;
+
+ const normalized=method.trim();
+
+ if(!["Cash","UPI","Bank"].includes(normalized)){
+  alert("Cash, UPI किंवा Bank यापैकी एक पद्धत निवडा.");
+  return;
+ }
+
+ const date=new Date().toISOString().slice(0,10);
+
+ if(!confirm(
+  "ग्राहक: "+(bill.customerName||"")+
+  "\\nबिल: "+(bill.billNo||"")+
+  "\\nजमा: "+money(amount)+
+  "\\nपद्धत: "+normalized+
+  "\\nनवीन बाकी: "+money(due-amount)+
+  "\\n\\nही नोंद सेव्ह करायची का?"
+ ))return;
+
+ busy=true;
+
+ try{
+  await addDoc(collection(db,"shopkeeperCreditPayments"),{
+   shopkeeperId:currentUser.uid,
+   billId:bill.id,
+   billNo:bill.billNo||"",
+   customerName:bill.customerName||"",
+   mobile:bill.mobile||"",
+   amount:amount,
+   method:normalized,
+   date:date,
+   createdAt:serverTimestamp()
+  });
+
+  alert("उधारी जमा नोंद सेव्ह झाली.");
+  await loadData();
+
+ }catch(error){
+  console.error(error);
+  alert("नोंद सेव्ह झाली नाही. Firestore Rules तपासणे आवश्यक आहे.");
+ }finally{
+  busy=false;
+ }
+}
+
+async function loadData(){
+ try{
+  const billQuery=query(
+   collection(db,"shopkeeperBills"),
+   where("shopkeeperId","==",currentUser.uid)
+  );
+
+  const paymentQuery=query(
+   collection(db,"shopkeeperCreditPayments"),
+   where("shopkeeperId","==",currentUser.uid)
+  );
+
+  const [billSnap,paymentSnap]=await Promise.all([
+   getDocs(billQuery),
+   getDocs(paymentQuery)
+  ]);
+
+  bills=billSnap.docs.map(d=>({id:d.id,...d.data()}));
+  payments=paymentSnap.docs.map(d=>({id:d.id,...d.data()}));
+
+  render();
+
+  $("status").textContent="उधारीची माहिती अपडेट झाली.";
+
+ }catch(error){
+  console.error(error);
+  $("status").textContent=
+   "माहिती लोड झाली नाही. Firestore Rules तपासणे आवश्यक आहे.";
+ }
+}
+
+$("search").addEventListener("input",render);
+
+$("clearBtn").addEventListener("click",()=>{
+ $("search").value="";
+ render();
+});
+
+$("printBtn").addEventListener("click",()=>window.print());
+
+onAuthStateChanged(auth,async user=>{
+ if(!user){
+  location.replace("shopkeeper-login.html");
+  return;
+ }
+
+ currentUser=user;
+
+ try{
+  const profile=await getDoc(doc(db,"shopkeepers",user.uid));
+
+  if(!profile.exists()){
+   $("status").textContent="दुकानदाराची माहिती सापडली नाही.";
+   return;
+  }
+
+  const data=profile.data();
+
+  if(data.approval!=="approved"||data.membership!=="active"){
+   $("status").textContent="Admin मंजुरी आणि सक्रिय सदस्यत्व आवश्यक आहे.";
+   return;
+  }
+
+  await loadData();
+
+ }catch(error){
+  console.error(error);
+  $("status").textContent="माहिती मिळवताना अडचण आली.";
+ }
+});
+</script>
+</body>
+</html>
