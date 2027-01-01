@@ -3,229 +3,351 @@
 <html lang="mr">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
-<title>फी व पेमेंट | Digital Wani</title>
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Digital Wani - Payment Management</title>
 <style>
 *{box-sizing:border-box}
-body{margin:0;font-family:Arial,sans-serif;background:#f1f5f9;color:#172554}
-header{background:linear-gradient(120deg,#063970,#087e8b);color:white;padding:20px}
-header h2{margin:0 0 12px}
-button,input,select{padding:11px;border-radius:8px;border:1px solid #cbd5e1}
-button{cursor:pointer}
-.back{background:white;color:#075985;border:0}
-main{max-width:1100px;margin:auto;padding:16px}
-.stats{display:grid;grid-template-columns:repeat(2,1fr);gap:10px}
-.stat,.card{background:white;padding:15px;border-radius:12px;box-shadow:0 2px 8px #0000000b}
-.stat strong{font-size:23px;color:#075985}
-.stat p{margin:5px 0;color:#64748b}
-.filters{display:grid;gap:10px;margin:18px 0}
-input,select{width:100%;background:white}
-.card{margin-bottom:12px;overflow-wrap:anywhere}
-.card h3{margin:0 0 10px;color:#075985}
-.details{line-height:1.8;font-size:14px}
-.badge{display:inline-block;padding:5px 9px;border-radius:6px;background:#fef3c7;color:#92400e;font-weight:bold}
-.note{background:#fff7ed;color:#9a3412;padding:13px;border-radius:9px;margin:15px 0;font-size:13px}
-@media(min-width:650px){
-.stats{grid-template-columns:repeat(4,1fr)}
-.filters{grid-template-columns:2fr 1fr}
-}
+body{margin:0;padding:15px;background:#eef3f8;font-family:Arial,sans-serif;color:#172033}
+.container{max-width:1100px;margin:auto}
+.header{background:#0756a5;color:white;padding:20px;border-radius:14px}
+.header h2{margin:0}
+.header p{margin-bottom:0}
+.actions{display:flex;gap:10px;flex-wrap:wrap;margin:15px 0}
+button{border:0;border-radius:8px;padding:12px 16px;cursor:pointer;font-weight:bold}
+.primary{background:#0756a5;color:white}
+.green{background:#087443;color:white}
+.grey{background:#64748b;color:white}
+.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:12px;margin:15px 0}
+.card{background:white;padding:18px;border-radius:12px;box-shadow:0 3px 12px #0000000c}
+.card small{color:#64748b}
+.card h2{margin:10px 0 0;color:#0756a5}
+.panel{background:white;padding:18px;border-radius:12px;margin:15px 0;overflow:hidden}
+input,select{padding:12px;border:1px solid #cbd5e1;border-radius:8px;width:100%;margin:7px 0;font-size:15px}
+table{width:100%;border-collapse:collapse;min-width:850px}
+th,td{padding:11px;border-bottom:1px solid #e2e8f0;text-align:left;font-size:14px}
+th{background:#edf4fb}
+.table-wrap{overflow-x:auto}
+#message{margin:12px 0;font-weight:bold}
+.amount{font-weight:bold;color:#087443}
+.empty{text-align:center;color:#64748b;padding:25px}
+@media(max-width:600px){body{padding:9px}.header{padding:16px}.panel{padding:12px}}
 </style>
 </head>
 <body>
 
-<header>
-<h2>💰 Digital Wani - फी व पेमेंट</h2>
-<button class="back" onclick="location.href='admin-dashboard.html'">← Dashboard</button>
-</header>
+<div class="container">
+  <div class="header">
+    <h2>💰 Digital Wani</h2>
+    <p>Admin Payment Management | पेमेंट व्यवस्थापन</p>
+  </div>
 
-<main>
-<h3>📊 फी अहवाल</h3>
-<div class="stats">
-<div class="stat"><strong id="totalMembers">—</strong><p>एकूण सदस्य</p></div>
-<div class="stat"><strong id="totalFee">—</strong><p>नियोजित एकूण फी</p></div>
-<div class="stat"><strong id="paidMembers">—</strong><p>Paid सदस्य</p></div>
-<div class="stat"><strong id="pendingMembers">—</strong><p>Pending सदस्य</p></div>
+  <div id="loading">Admin Login तपासत आहे...</div>
+
+  <div id="main" style="display:none">
+
+    <div class="actions">
+      <button class="primary" onclick="location.href='admin-dashboard.html'">← Dashboard</button>
+      <button class="green" onclick="location.href='payment-receipt.html'">＋ नवीन पेमेंट पावती</button>
+      <button class="grey" onclick="loadPayments()">↻ Refresh</button>
+    </div>
+
+    <div id="message"></div>
+
+    <div class="cards">
+      <div class="card">
+        <small>एकूण जमा रक्कम</small>
+        <h2 id="totalAmount">₹0</h2>
+      </div>
+      <div class="card">
+        <small>एकूण पावत्या</small>
+        <h2 id="totalReceipts">0</h2>
+      </div>
+      <div class="card">
+        <small>Cash जमा</small>
+        <h2 id="cashAmount">₹0</h2>
+      </div>
+      <div class="card">
+        <small>UPI जमा</small>
+        <h2 id="upiAmount">₹0</h2>
+      </div>
+      <div class="card">
+        <small>Bank जमा</small>
+        <h2 id="bankAmount">₹0</h2>
+      </div>
+    </div>
+
+    <div class="panel">
+      <h3>📊 पेमेंट नोंदी</h3>
+      <input id="search" placeholder="नाव, मोबाईल किंवा पावती क्रमांक शोधा..." oninput="renderPayments()">
+
+      <select id="methodFilter" onchange="renderPayments()">
+        <option value="">सर्व पेमेंट पद्धती</option>
+        <option value="Cash">Cash</option>
+        <option value="UPI">UPI</option>
+        <option value="Bank">Bank</option>
+      </select>
+
+      <select id="typeFilter" onchange="renderPayments()">
+        <option value="">सर्व सभासद प्रकार</option>
+        <option value="citizen">नागरिक</option>
+        <option value="shopkeeper">दुकानदार</option>
+        <option value="farmer">शेतकरी</option>
+        <option value="professional">व्यावसायिक</option>
+        <option value="worker">मजूर</option>
+      </select>
+
+      <label>तारीख निवडा (ऐच्छिक)</label>
+      <input id="dateFilter" type="date" onchange="renderPayments()">
+
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>पावती क्रमांक</th>
+              <th>तारीख</th>
+              <th>नाव</th>
+              <th>मोबाईल</th>
+              <th>प्रकार</th>
+              <th>रक्कम</th>
+              <th>पद्धत</th>
+              <th>Reference</th>
+            </tr>
+          </thead>
+          <tbody id="paymentRows">
+            <tr><td colspan="8" class="empty">माहिती लोड होत आहे...</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <p id="filteredTotal"></p>
+    </div>
+
+    <div class="actions">
+      <button class="green" onclick="downloadCSV()">⬇ CSV डाउनलोड</button>
+      <button class="primary" onclick="window.print()">🖨 प्रिंट</button>
+      <button class="grey" onclick="logoutAdmin()">Logout</button>
+    </div>
+
+  </div>
 </div>
-
-<div class="note">
-<strong>महत्त्वाचे:</strong> खालील रक्कम ही नोंदणीवेळी ठरवलेली नियोजित फी आहे. ती प्रत्यक्ष जमा झालेली रक्कम नाही. पेमेंट गेटवे आणि पडताळणी पुढील टप्प्यात जोडली जाईल.
-</div>
-
-<h3>🔎 सदस्य पेमेंट माहिती</h3>
-<div class="filters">
-<input id="search" placeholder="नाव / मोबाईल / गाव शोधा">
-<select id="type">
-<option value="all">सर्व सदस्य प्रकार</option>
-<option value="shopkeepers">दुकानदार</option>
-<option value="farmers">शेतकरी</option>
-<option value="professionals">व्यावसायिक</option>
-<option value="workers">मजूर</option>
-<option value="citizens">नागरिक</option>
-</select>
-</div>
-
-<div id="message" class="card">माहिती लोड होत आहे...</div>
-<div id="list"></div>
-</main>
 
 <script type="module">
-import {auth,db} from "./firebase-config.js";
-import {onAuthStateChanged,signOut}
-from "https://www.gstatic.com/firebasejs/11.6.0/firebase-auth.js";
-import {doc,getDoc,collection,getDocs}
-from "https://www.gstatic.com/firebasejs/11.6.0/firebase-firestore.js";
+import { auth, db } from "./firebase-config.js";
 
-const categories=[
- {id:"citizens",name:"नागरिक"},
- {id:"shopkeepers",name:"दुकानदार"},
- {id:"farmers",name:"शेतकरी"},
- {id:"professionals",name:"व्यावसायिक"},
- {id:"workers",name:"मजूर"}
-];
+import {
+  onAuthStateChanged,
+  signOut
+} from "https://www.gstatic.com/firebasejs/11.6.0/firebase-auth.js";
 
-let members=[];
-let verifiedAdmin=false;
+import {
+  doc,
+  getDoc,
+  collection,
+  getDocs
+} from "https://www.gstatic.com/firebasejs/11.6.0/firebase-firestore.js";
 
-const list=document.getElementById("list");
-const message=document.getElementById("message");
-const search=document.getElementById("search");
-const type=document.getElementById("type");
+const loading = document.getElementById("loading");
+const main = document.getElementById("main");
+const message = document.getElementById("message");
 
-function add(parent,tag,text){
- const el=document.createElement(tag);
- el.textContent=text;
- parent.appendChild(el);
- return el;
+let payments = [];
+
+const names = {
+  citizen:"नागरिक",
+  shopkeeper:"दुकानदार",
+  farmer:"शेतकरी",
+  professional:"व्यावसायिक",
+  worker:"मजूर"
+};
+
+function rupees(value){
+  return "₹" + Number(value || 0).toLocaleString("en-IN",{
+    maximumFractionDigits:2
+  });
+}
+
+function safeText(value){
+  return String(value ?? "");
+}
+
+function showMessage(text,color="#0756a5"){
+  message.textContent=text;
+  message.style.color=color;
 }
 
 onAuthStateChanged(auth,async(user)=>{
- if(!user){
-  location.replace("admin-login.html");
-  return;
- }
- try{
-  const admin=await getDoc(doc(db,"admins",user.uid));
-  if(!admin.exists() || admin.data().active!==true){
-   await signOut(auth);
-   location.replace("admin-login.html");
-   return;
+  if(!user){
+    location.href="admin-login.html";
+    return;
   }
-  verifiedAdmin=true;
-  await loadData();
- }catch(error){
-  console.error(error);
-  message.textContent="Admin तपासणी अयशस्वी.";
- }
+
+  try{
+    const snap=await getDoc(doc(db,"admins",user.uid));
+
+    if(!snap.exists() || snap.data().active!==true){
+      await signOut(auth);
+      location.href="admin-login.html";
+      return;
+    }
+
+    loading.style.display="none";
+    main.style.display="block";
+    await loadPayments();
+
+  }catch(error){
+    loading.textContent="Admin तपासणी अयशस्वी: "+error.message;
+  }
 });
 
-async function loadData(){
- members=[];
- let errors=[];
+window.loadPayments=async function(){
+  showMessage("पेमेंट नोंदी लोड होत आहेत...");
 
- for(const cat of categories){
   try{
-   const snap=await getDocs(collection(db,cat.id));
-   snap.forEach(item=>{
-    const data=item.data();
-    members.push({
-     id:item.id,
-     category:cat.id,
-     categoryName:cat.name,
-     ...data
+    const snapshot=await getDocs(collection(db,"payments"));
+
+    payments=snapshot.docs.map(item=>({
+      id:item.id,
+      ...item.data()
+    }));
+
+    payments.sort((a,b)=>{
+      const da=a.date || "";
+      const dbb=b.date || "";
+      return dbb.localeCompare(da);
     });
-   });
+
+    updateSummary();
+    renderPayments();
+    showMessage("पेमेंट नोंदी अपडेट झाल्या.","green");
+
   }catch(error){
-   console.error(cat.id,error);
-   errors.push(cat.name);
+    console.error(error);
+    showMessage("माहिती मिळाली नाही: "+error.message,"red");
   }
- }
+};
 
- const total=members.length;
- const feeTotal=members.reduce((sum,m)=>sum+
-  (Number(m.plannedFee)||0),0);
+function updateSummary(){
+  let total=0,cash=0,upi=0,bank=0;
 
- const paid=members.filter(m=>m.membership==="active" ||
-  m.paymentStatus==="paid").length;
+  payments.forEach(p=>{
+    const amount=Number(p.amount)||0;
+    total+=amount;
 
- document.getElementById("totalMembers").textContent=total;
- document.getElementById("totalFee").textContent="₹"+feeTotal;
- document.getElementById("paidMembers").textContent=paid;
- document.getElementById("pendingMembers").textContent=total-paid;
-
- if(errors.length){
-  message.textContent="काही माहिती वाचता आली नाही: "+errors.join(", ")+". Firestore Rules तपासा.";
- }else{
-  message.textContent="सर्व सदस्यांची माहिती लोड झाली.";
- }
-
- render();
-}
-
-function render(){
- list.replaceChildren();
-
- const term=search.value.trim().toLowerCase();
- const selected=type.value;
-
- const filtered=members.filter(m=>{
-  const text=[
-   m.name,m.mobile,m.village,m.email,m.shopName,
-   m.businessName,m.profession,m.workType
-  ].join(" ").toLowerCase();
-
-  return text.includes(term) &&
-   (selected==="all" || m.category===selected);
- });
-
- add(message,"span"," एकूण दाखवलेले सदस्य: "+filtered.length);
-
- if(!filtered.length){
-  add(list,"p","सदस्य सापडले नाहीत.");
-  return;
- }
-
- filtered.forEach(m=>{
-  const card=document.createElement("div");
-  card.className="card";
-
-  add(card,"h3",(m.name||"नाव उपलब्ध नाही")+" - "+m.categoryName);
-
-  const details=document.createElement("div");
-  details.className="details";
-
-  const rows=[
-   ["मोबाईल",m.mobile],
-   ["गाव",m.village],
-   ["ई-मेल",m.email],
-   ["नियोजित फी",m.plannedFee===undefined?"माहिती नाही":"₹"+m.plannedFee],
-   ["कालावधी",m.durationMonths===undefined?"माहिती नाही":m.durationMonths+" महिने"],
-   ["मंजुरी",m.approval||"लागू नाही"],
-   ["सभासदत्व",m.membership||"माहिती नाही"],
-   ["पेमेंट स्थिती",m.paymentStatus||"नोंद उपलब्ध नाही"]
-  ];
-
-  rows.forEach(([label,value])=>{
-   const p=document.createElement("div");
-   const b=document.createElement("strong");
-   b.textContent=label+": ";
-   p.append(b,document.createTextNode(String(value)));
-   details.appendChild(p);
+    if(p.method==="Cash")cash+=amount;
+    if(p.method==="UPI")upi+=amount;
+    if(p.method==="Bank")bank+=amount;
   });
 
-  card.appendChild(details);
-
-  const status=document.createElement("p");
-  status.className="badge";
-  status.textContent=(m.paymentStatus==="paid" ||
-   m.membership==="active")?"Paid / Active":"Pending / पडताळणी बाकी";
-  card.appendChild(status);
-
-  list.appendChild(card);
- });
+  document.getElementById("totalAmount").textContent=rupees(total);
+  document.getElementById("totalReceipts").textContent=payments.length;
+  document.getElementById("cashAmount").textContent=rupees(cash);
+  document.getElementById("upiAmount").textContent=rupees(upi);
+  document.getElementById("bankAmount").textContent=rupees(bank);
 }
 
-search.addEventListener("input",render);
-type.addEventListener("change",render);
+window.renderPayments=function(){
+  const search=document.getElementById("search").value.trim().toLowerCase();
+  const method=document.getElementById("methodFilter").value;
+  const type=document.getElementById("typeFilter").value;
+  const date=document.getElementById("dateFilter").value;
+
+  const filtered=payments.filter(p=>{
+    const matchesSearch=[
+      p.receiptNo,p.memberName,p.mobile
+    ].some(v=>safeText(v).toLowerCase().includes(search));
+
+    return matchesSearch
+      && (!method || p.method===method)
+      && (!type || p.memberType===type)
+      && (!date || p.date===date);
+  });
+
+  const tbody=document.getElementById("paymentRows");
+  tbody.replaceChildren();
+
+  if(filtered.length===0){
+    const tr=document.createElement("tr");
+    const td=document.createElement("td");
+    td.colSpan=8;
+    td.className="empty";
+    td.textContent="पेमेंट नोंद सापडली नाही.";
+    tr.appendChild(td);
+    tbody.appendChild(tr);
+  }else{
+    filtered.forEach(p=>{
+      const tr=document.createElement("tr");
+
+      const values=[
+        p.receiptNo,
+        p.date,
+        p.memberName,
+        p.mobile,
+        names[p.memberType] || p.memberType,
+        rupees(p.amount),
+        p.method,
+        p.reference || "-"
+      ];
+
+      values.forEach((value,index)=>{
+        const td=document.createElement("td");
+        td.textContent=safeText(value);
+        if(index===5)td.className="amount";
+        tr.appendChild(td);
+      });
+
+      tbody.appendChild(tr);
+    });
+  }
+
+  const sum=filtered.reduce((acc,p)=>acc+(Number(p.amount)||0),0);
+  document.getElementById("filteredTotal").textContent=
+    "दिसणाऱ्या नोंदी: "+filtered.length+
+    " | या नोंदींची जमा रक्कम: "+rupees(sum);
+};
+
+window.downloadCSV=function(){
+  const search=document.getElementById("search").value.trim().toLowerCase();
+  const method=document.getElementById("methodFilter").value;
+  const type=document.getElementById("typeFilter").value;
+  const date=document.getElementById("dateFilter").value;
+
+  const filtered=payments.filter(p=>{
+    const matchesSearch=[
+      p.receiptNo,p.memberName,p.mobile
+    ].some(v=>safeText(v).toLowerCase().includes(search));
+
+    return matchesSearch
+      && (!method || p.method===method)
+      && (!type || p.memberType===type)
+      && (!date || p.date===date);
+  });
+
+  const rows=[
+    ["Receipt No","Date","Name","Mobile","Member Type","Amount","Method","Reference"],
+    ...filtered.map(p=>[
+      p.receiptNo,p.date,p.memberName,p.mobile,
+      names[p.memberType]||p.memberType,
+      p.amount,p.method,p.reference||""
+    ])
+  ];
+
+  const csv="\uFEFF"+rows.map(row=>
+    row.map(v=>'"'+String(v??"").replace(/"/g,'""')+'"').join(",")
+  ).join("\n");
+
+  const blob=new Blob([csv],{type:"text/csv;charset=utf-8"});
+  const url=URL.createObjectURL(blob);
+  const a=document.createElement("a");
+  a.href=url;
+  a.download="Digital-Wani-Payments.csv";
+  a.click();
+  URL.revokeObjectURL(url);
+};
+
+window.logoutAdmin=async function(){
+  await signOut(auth);
+  location.href="admin-login.html";
+};
 </script>
 </body>
 </html>
