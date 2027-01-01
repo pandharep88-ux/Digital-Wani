@@ -1,0 +1,439 @@
+
+<!DOCTYPE html>
+<html lang="mr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#166534">
+<title>शेतकरी बिलिंग | Digital Wani</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;font-family:Arial,sans-serif;background:#f0fdf4;color:#14532d}
+header{background:linear-gradient(135deg,#14532d,#16a34a);color:white;padding:20px}
+header h2{margin:0}
+.container{max-width:850px;margin:auto;padding:15px}
+.card{background:white;padding:18px;border-radius:14px;margin:14px 0;box-shadow:0 3px 12px #0001}
+label{display:block;font-weight:bold;font-size:14px;margin-top:9px}
+input,select,textarea{width:100%;padding:12px;border:1px solid #cbd5e1;border-radius:8px;margin:6px 0;font-size:15px}
+button,.linkbtn{border:0;border-radius:8px;padding:12px 15px;font-weight:bold;cursor:pointer;text-decoration:none;display:inline-block;margin:4px}
+.primary{background:#166534;color:white}
+.green{background:#15803d;color:white}
+.grey{background:#e2e8f0;color:#172554}
+.danger{background:#dc2626;color:white}
+.summary{background:#f0fdf4;padding:14px;border-radius:10px;margin:8px 0}
+.row{display:flex;justify-content:space-between;gap:10px;padding:9px 0;border-bottom:1px solid #dcfce7}
+.amount{font-size:23px;font-weight:bold;color:#166534}
+.product{border:1px solid #bbf7d0;padding:12px;border-radius:10px;margin:10px 0}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+#status{background:#dcfce7;padding:12px;border-radius:9px}
+.small{font-size:12px;color:#64748b}
+@media(max-width:500px){.grid{grid-template-columns:1fr}}
+@media print{
+ header,.no-print{display:none!important}
+ body{background:white;color:black}
+ .container{padding:0}
+ .card{box-shadow:none;border:1px solid #ddd}
+}
+</style>
+</head>
+<body>
+
+<header>
+<h2>🌾 Digital Wani</h2>
+<p>शेतकरी शेतमाल विक्री बिल</p>
+</header>
+
+<div class="container">
+
+<div class="card no-print">
+<h3>🧾 नवीन बिल तयार करा</h3>
+
+<label>बिल तारीख</label>
+<input type="date" id="billDate">
+
+<label>खरेदीदाराचे नाव</label>
+<input id="buyerName" placeholder="खरेदीदाराचे पूर्ण नाव">
+
+<label>मोबाइल नंबर</label>
+<input id="buyerMobile" maxlength="10" inputmode="numeric" placeholder="10 अंकी मोबाइल नंबर">
+
+<label>शेतमालाचे नाव</label>
+<select id="crop">
+<option value="">शेतमाल निवडा</option>
+<option>कापूस</option>
+<option>सोयाबीन</option>
+<option>तूर</option>
+<option>हरभरा</option>
+<option>गहू</option>
+<option>ज्वारी</option>
+<option>मका</option>
+<option>धान</option>
+<option>भाजीपाला</option>
+<option>इतर</option>
+</select>
+
+<label>इतर शेतमालाचे नाव (लागू असल्यास)</label>
+<input id="otherCrop" placeholder="शेतमालाचे नाव">
+
+<div class="grid">
+<div>
+<label>वजन</label>
+<input type="number" id="quantity" min="0.001" step="0.001" placeholder="उदा. 10">
+</div>
+<div>
+<label>वजनाचे एकक</label>
+<select id="unit">
+<option value="किलो">किलो</option>
+<option value="क्विंटल">क्विंटल</option>
+<option value="टन">टन</option>
+</select>
+</div>
+</div>
+
+<label>प्रति एकक दर (₹)</label>
+<input type="number" id="rate" min="0" step="0.01" placeholder="उदा. 2500">
+
+<div class="summary">
+<div class="row"><span>शेतमालाची रक्कम</span><strong id="productTotal">₹0.00</strong></div>
+</div>
+
+<h3>🚚 अतिरिक्त खर्च</h3>
+
+<div class="grid">
+<div>
+<label>वाहतूक (₹)</label>
+<input type="number" id="transport" min="0" value="0" step="0.01">
+</div>
+<div>
+<label>हमाली / मजुरी (₹)</label>
+<input type="number" id="hamali" min="0" value="0" step="0.01">
+</div>
+</div>
+
+<label>इतर खर्च (₹)</label>
+<input type="number" id="otherCharge" min="0" value="0" step="0.01">
+
+<label>पेमेंट पद्धत</label>
+<select id="paymentMethod">
+<option value="Cash">Cash</option>
+<option value="UPI">UPI</option>
+<option value="Bank">Bank</option>
+<option value="Credit">उधारी</option>
+</select>
+
+<label>जमा रक्कम (₹)</label>
+<input type="number" id="received" min="0" value="0" step="0.01">
+
+<div class="summary">
+<div class="row"><span>शेतमाल रक्कम</span><strong id="sumProduct">₹0.00</strong></div>
+<div class="row"><span>वाहतूक</span><strong id="sumTransport">₹0.00</strong></div>
+<div class="row"><span>हमाली / मजुरी</span><strong id="sumHamali">₹0.00</strong></div>
+<div class="row"><span>इतर खर्च</span><strong id="sumOther">₹0.00</strong></div>
+<div class="row"><strong>एकूण बिल</strong><strong class="amount" id="grandTotal">₹0.00</strong></div>
+<div class="row"><span>जमा रक्कम</span><strong id="sumReceived">₹0.00</strong></div>
+<div class="row"><strong>बाकी रक्कम</strong><strong id="sumBalance">₹0.00</strong></div>
+</div>
+
+<button class="primary" id="saveBtn">💾 बिल सेव्ह करा</button>
+<button class="grey" id="resetBtn">फॉर्म साफ करा</button>
+</div>
+
+<div class="card" id="receipt" style="display:none">
+<h3 style="text-align:center">🌾 शेतमाल विक्री पावती</h3>
+<p style="text-align:center">Digital Wani</p>
+<div id="receiptContent"></div>
+<button class="green no-print" id="printReceipt">🖨️ बिल प्रिंट करा</button>
+</div>
+
+<div class="no-print">
+<a href="farmer-dashboard.html" class="linkbtn grey">← शेतकरी Dashboard</a>
+</div>
+
+<div id="status">बिल तयार करण्यासाठी माहिती भरा.</div>
+
+</div>
+
+<script type="module">
+import {auth,db} from "./firebase-config.js";
+
+import {
+ onAuthStateChanged
+} from "https://www.gstatic.com/firebasejs/11.6.0/firebase-auth.js";
+
+import {
+ collection,doc,getDoc,addDoc,serverTimestamp
+} from "https://www.gstatic.com/firebasejs/11.6.0/firebase-firestore.js";
+
+const $=id=>document.getElementById(id);
+
+let currentUser=null;
+let farmerData=null;
+let saving=false;
+
+const today=new Date();
+$("billDate").value=
+ today.getFullYear()+"-"+
+ String(today.getMonth()+1).padStart(2,"0")+"-"+
+ String(today.getDate()).padStart(2,"0");
+
+function money(v){
+ return "₹"+Number(v||0).toFixed(2);
+}
+
+function number(id){
+ const v=Number($(id).value);
+ return Number.isFinite(v)?v:0;
+}
+
+function calculate(){
+ const quantity=number("quantity");
+ const rate=number("rate");
+
+ const product=quantity*rate;
+ const transport=number("transport");
+ const hamali=number("hamali");
+ const other=number("otherCharge");
+ const total=product+transport+hamali+other;
+
+ const received=number("received");
+ const balance=total-received;
+
+ $("productTotal").textContent=money(product);
+ $("sumProduct").textContent=money(product);
+ $("sumTransport").textContent=money(transport);
+ $("sumHamali").textContent=money(hamali);
+ $("sumOther").textContent=money(other);
+ $("grandTotal").textContent=money(total);
+ $("sumReceived").textContent=money(received);
+ $("sumBalance").textContent=money(balance);
+
+ return {quantity,rate,product,transport,hamali,other,total,received,balance};
+}
+
+[
+ "quantity","rate","transport","hamali","otherCharge","received"
+].forEach(id=>{
+ $(id).addEventListener("input",calculate);
+});
+
+$("paymentMethod").addEventListener("change",()=>{
+ if($("paymentMethod").value==="Credit"){
+  $("received").value="0";
+  calculate();
+ }
+});
+
+function escapeHTML(value){
+ return String(value??"").replace(/[&<>"']/g,c=>({
+  "&":"&amp;","<":"&lt;",">":"&gt;",
+  '"':"&quot;","'":"&#39;"
+ }[c]));
+}
+
+function getCrop(){
+ const crop=$("crop").value;
+ if(crop==="इतर")return $("otherCrop").value.trim();
+ return crop;
+}
+
+function resetForm(){
+ [
+  "buyerName","buyerMobile","otherCrop",
+  "quantity","rate"
+ ].forEach(id=>$(id).value="");
+
+ ["transport","hamali","otherCharge","received"]
+ .forEach(id=>$(id).value="0");
+
+ $("crop").value="";
+ $("unit").value="किलो";
+ $("paymentMethod").value="Cash";
+ $("billDate").value=
+  today.getFullYear()+"-"+
+  String(today.getMonth()+1).padStart(2,"0")+"-"+
+  String(today.getDate()).padStart(2,"0");
+
+ $("receipt").style.display="none";
+ calculate();
+}
+
+$("resetBtn").addEventListener("click",resetForm);
+
+$("saveBtn").addEventListener("click",async()=>{
+ if(saving)return;
+
+ const buyerName=$("buyerName").value.trim();
+ const buyerMobile=$("buyerMobile").value.trim();
+ const crop=getCrop();
+ const date=$("billDate").value;
+ const unit=$("unit").value;
+ const method=$("paymentMethod").value;
+ const values=calculate();
+
+ if(!buyerName){
+  alert("खरेदीदाराचे नाव टाका.");
+  return;
+ }
+
+ if(!/^[0-9]{10}$/.test(buyerMobile)){
+  alert("योग्य 10 अंकी मोबाइल नंबर टाका.");
+  return;
+ }
+
+ if(!$("crop").value||!crop){
+  alert("शेतमाल निवडा किंवा नाव लिहा.");
+  return;
+ }
+
+ if($("crop").value==="इतर"&&!$("otherCrop").value.trim()){
+  alert("इतर शेतमालाचे नाव लिहा.");
+  return;
+ }
+
+ if(!date){
+  alert("बिल तारीख निवडा.");
+  return;
+ }
+
+ if(values.quantity<=0||values.rate<=0){
+  alert("वजन आणि दर शून्यापेक्षा जास्त असावेत.");
+  return;
+ }
+
+ if(values.transport<0||values.hamali<0||values.other<0){
+  alert("खर्चाची रक्कम ऋण असू शकत नाही.");
+  return;
+ }
+
+ if(values.total<=0){
+  alert("बिलाची रक्कम योग्य नाही.");
+  return;
+ }
+
+ if(values.received<0||values.received>values.total){
+  alert("जमा रक्कम बिलापेक्षा जास्त किंवा ऋण असू शकत नाही.");
+  return;
+ }
+
+ if(method==="Credit"&&values.received!==0){
+  alert("उधारी बिलासाठी जमा रक्कम शून्य ठेवा.");
+  return;
+ }
+
+ const confirmText=
+  "खरेदीदार: "+buyerName+
+  "\nशेतमाल: "+crop+
+  "\nएकूण बिल: "+money(values.total)+
+  "\nजमा: "+money(values.received)+
+  "\nबाकी: "+money(values.balance)+
+  "\n\nबिल सेव्ह करायचे का?";
+
+ if(!confirm(confirmText))return;
+
+ saving=true;
+ $("saveBtn").disabled=true;
+
+ try{
+  const billRef=await addDoc(collection(db,"farmerBills"),{
+   farmerId:currentUser.uid,
+   farmerName:farmerData.name||"",
+   farmerMobile:farmerData.mobile||"",
+   buyerName,
+   buyerMobile,
+   crop,
+   quantity:values.quantity,
+   unit,
+   rate:values.rate,
+   productTotal:values.product,
+   transport:values.transport,
+   hamali:values.hamali,
+   otherCharge:values.other,
+   total:values.total,
+   received:values.received,
+   balance:values.balance,
+   paymentMethod:method,
+   date,
+   createdAt:serverTimestamp()
+  });
+
+  const billNo="FW-"+billRef.id.slice(-8).toUpperCase();
+
+  const content=`
+   <div class="row"><span>बिल क्रमांक</span><strong>${escapeHTML(billNo)}</strong></div>
+   <div class="row"><span>तारीख</span><strong>${escapeHTML(date)}</strong></div>
+   <div class="row"><span>शेतकरी</span><strong>${escapeHTML(farmerData.name||"-")}</strong></div>
+   <div class="row"><span>खरेदीदार</span><strong>${escapeHTML(buyerName)}</strong></div>
+   <div class="row"><span>मोबाइल</span><strong>${escapeHTML(buyerMobile)}</strong></div>
+   <div class="row"><span>शेतमाल</span><strong>${escapeHTML(crop)}</strong></div>
+   <div class="row"><span>वजन</span><strong>${values.quantity} ${escapeHTML(unit)}</strong></div>
+   <div class="row"><span>दर</span><strong>${money(values.rate)} / ${escapeHTML(unit)}</strong></div>
+   <div class="row"><span>शेतमाल रक्कम</span><strong>${money(values.product)}</strong></div>
+   <div class="row"><span>वाहतूक</span><strong>${money(values.transport)}</strong></div>
+   <div class="row"><span>हमाली</span><strong>${money(values.hamali)}</strong></div>
+   <div class="row"><span>इतर खर्च</span><strong>${money(values.other)}</strong></div>
+   <div class="row"><strong>एकूण बिल</strong><strong>${money(values.total)}</strong></div>
+   <div class="row"><span>जमा रक्कम</span><strong>${money(values.received)}</strong></div>
+   <div class="row"><strong>बाकी रक्कम</strong><strong>${money(values.balance)}</strong></div>
+   <div class="row"><span>पेमेंट पद्धत</span><strong>${escapeHTML(method)}</strong></div>
+   <p style="text-align:center;margin-top:25px">व्यवहारासाठी धन्यवाद!</p>
+  `;
+
+  $("receiptContent").innerHTML=content;
+  $("receipt").style.display="block";
+
+  $("status").textContent="बिल सेव्ह झाले. बिल क्रमांक: "+billNo;
+  $("receipt").scrollIntoView({behavior:"smooth"});
+
+  alert("बिल यशस्वीरीत्या सेव्ह झाले.");
+
+ }catch(error){
+  console.error(error);
+  $("status").textContent="बिल सेव्ह झाले नाही. Firestore Rules तपासणे आवश्यक आहे.";
+  alert("बिल सेव्ह करताना अडचण आली.");
+ }finally{
+  saving=false;
+  $("saveBtn").disabled=false;
+ }
+});
+
+$("printReceipt").addEventListener("click",()=>window.print());
+
+onAuthStateChanged(auth,async user=>{
+ if(!user){
+  location.replace("farmer-login.html");
+  return;
+ }
+
+ currentUser=user;
+
+ try{
+  const profile=await getDoc(doc(db,"farmers",user.uid));
+
+  if(!profile.exists()){
+   $("status").textContent="शेतकऱ्याची माहिती सापडली नाही.";
+   $("saveBtn").disabled=true;
+   return;
+  }
+
+  farmerData=profile.data();
+
+  if(farmerData.approval!=="approved"||
+     farmerData.membership!=="active"){
+   $("status").textContent="Admin मंजुरी आणि सक्रिय सदस्यत्व आवश्यक आहे.";
+   $("saveBtn").disabled=true;
+   return;
+  }
+
+  $("status").textContent="बिल तयार करण्यासाठी माहिती भरा.";
+  calculate();
+
+ }catch(error){
+  console.error(error);
+  $("status").textContent="शेतकऱ्याची माहिती लोड झाली नाही.";
+  $("saveBtn").disabled=true;
+ }
+});
+</script>
+
+</body>
+</html>
