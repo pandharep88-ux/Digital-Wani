@@ -1,0 +1,143 @@
+<!DOCTYPE html>
+<html lang="mr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#14532d">
+<title>शेतकरी डॅशबोर्ड | Digital Wani</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;font-family:Arial,sans-serif;background:#f0fdf4;color:#173b25}
+header{background:linear-gradient(135deg,#14532d,#16a34a);color:white;padding:25px 15px;text-align:center}
+header h2{margin:0 0 8px}
+main{max-width:950px;margin:auto;padding:16px}
+.welcome,.card{background:white;border-radius:15px;padding:18px;margin:13px 0;box-shadow:0 3px 12px #0001}
+.grid{display:grid;grid-template-columns:repeat(2,1fr);gap:12px}
+.tile{background:white;border:1px solid #dcfce7;border-radius:14px;padding:20px 12px;text-align:center;text-decoration:none;color:#14532d;box-shadow:0 3px 10px #0001}
+.tile span{font-size:30px;display:block;margin-bottom:9px}
+.tile b{font-size:16px}
+button{background:#b91c1c;color:white;border:0;padding:12px 18px;border-radius:9px;font-size:15px;cursor:pointer}
+#status{color:#92400e}
+footer{text-align:center;color:#64748b;padding:20px}
+@media(min-width:650px){.grid{grid-template-columns:repeat(3,1fr)}}
+</style>
+</head>
+<body>
+<header>
+<h2>🌾 Digital Wani</h2>
+<p>शेतकरी डॅशबोर्ड</p>
+</header>
+
+<main>
+<div class="welcome">
+<h3 id="greeting">नमस्कार शेतकरी!</h3>
+<p id="village">तुमच्या शेतकरी खात्यात स्वागत आहे.</p>
+<p id="membership">सदस्यत्व तपासत आहे...</p>
+<p id="status">माहिती लोड होत आहे...</p>
+</div>
+
+<div class="grid">
+<a class="tile" href="farmer-profile.html">
+<span>👨‍🌾</span><b>माझे प्रोफाइल</b>
+</a>
+
+<a class="tile" href="farmer-billing.html">
+<span>🧾</span><b>शेतमाल बिल तयार करा</b>
+</a>
+
+<a class="tile" href="farmer-bill-history.html">
+<span>📚</span><b>बिल इतिहास</b>
+</a>
+
+<a class="tile" href="farmer-expenses.html">
+<span>💰</span><b>शेती खर्च नोंद</b>
+</a>
+
+<a class="tile" href="farmer-reports.html">
+<span>📊</span><b>आर्थिक अहवाल</b>
+</a>
+
+<a class="tile" href="farmer-labour.html">
+<span>👷</span><b>मजुरी नोंद</b>
+</a>
+</div>
+
+<div class="card">
+<h3>सदस्यत्व माहिती</h3>
+<p id="memberStatus">तपासत आहे...</p>
+<a href="farmer-profile.html">संपूर्ण माहिती पहा →</a>
+</div>
+
+<div class="card">
+<button id="logout">लॉगआउट</button>
+</div>
+</main>
+
+<footer>Digital Wani | आपला तालुका • आपली माणसं • आपला व्यवसाय</footer>
+
+<script type="module">
+import {auth,db} from "./firebase-config.js";
+import {onAuthStateChanged,signOut} from "https://www.gstatic.com/firebasejs/11.6.0/firebase-auth.js";
+import {doc,getDoc} from "https://www.gstatic.com/firebasejs/11.6.0/firebase-firestore.js";
+
+const $=id=>document.getElementById(id);
+let currentUser=null;
+
+onAuthStateChanged(auth,async user=>{
+currentUser=user;
+if(!user){
+location.href="farmer-register.html";
+return;
+}
+try{
+const snap=await getDoc(doc(db,"farmers",user.uid));
+if(!snap.exists()){
+$("status").textContent="शेतकरी माहिती सापडली नाही.";
+return;
+}
+const p=snap.data();
+$("greeting").textContent="नमस्कार, "+(p.name||"शेतकरी")+"!";
+$("village").textContent="गाव: "+(p.village||"—")+
+" | तालुका: "+(p.taluka||"—");
+
+const approval={
+pending:"मंजुरी प्रलंबित",
+approved:"मंजूर",
+rejected:"नामंजूर"
+};
+const membership={
+pending:"प्रलंबित",
+active:"सक्रिय",
+expired:"मुदत संपली"
+};
+
+const a=approval[p.approval]||p.approval||"—";
+const m=membership[p.membership]||p.membership||"—";
+
+$("membership").textContent="मंजुरी: "+a+" | सदस्यत्व: "+m;
+$("memberStatus").textContent="सदस्यत्व स्थिती: "+m;
+
+if(p.approval!=="approved"||p.membership!=="active"){
+$("status").textContent="टीप: सर्व आर्थिक सुविधा वापरण्यासाठी Admin मंजुरी आणि सक्रिय सदस्यत्व आवश्यक आहे.";
+}else{
+$("status").textContent="तुमचे खाते सक्रिय आहे.";
+}
+}catch(e){
+$("status").textContent="माहिती लोड झाली नाही: "+e.message;
+}
+});
+
+$("logout").onclick=async()=>{
+if(!currentUser)return;
+$("logout").disabled=true;
+try{
+await signOut(auth);
+location.href="farmer-register.html";
+}catch(e){
+$("status").textContent="लॉगआउट झाले नाही: "+e.message;
+$("logout").disabled=false;
+}
+};
+</script>
+</body>
+</html>
