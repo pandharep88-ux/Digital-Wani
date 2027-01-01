@@ -1,0 +1,394 @@
+
+<!DOCTYPE html>
+<html lang="mr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#075985">
+<title>स्टॉक व्यवस्थापन | Digital Wani</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;font-family:Arial,sans-serif;background:#f1f5f9;color:#172554}
+header{background:linear-gradient(135deg,#075985,#0284c7);color:white;padding:20px}
+header h2{margin:0}
+.container{max-width:850px;margin:auto;padding:15px}
+.card{background:white;padding:17px;border-radius:14px;margin:14px 0;box-shadow:0 3px 12px #0001}
+input,select{width:100%;padding:12px;border:1px solid #cbd5e1;border-radius:8px;margin:6px 0 12px;font-size:15px}
+label{font-weight:bold;font-size:14px}
+button,.linkbtn{border:0;border-radius:8px;padding:10px 14px;font-weight:bold;cursor:pointer;text-decoration:none;display:inline-block;margin:3px}
+.primary{background:#075985;color:white}
+.green{background:#15803d;color:white}
+.red{background:#dc2626;color:white}
+.grey{background:#e2e8f0;color:#172554}
+.stock{border:1px solid #cbd5e1;border-radius:12px;padding:14px;margin:12px 0}
+.stock h3{margin:0 0 8px;color:#075985}
+.row{display:flex;justify-content:space-between;gap:10px;padding:6px 0;border-bottom:1px solid #e2e8f0}
+.low{color:#dc2626;font-weight:bold}
+.good{color:#15803d;font-weight:bold}
+#status{background:#e0f2fe;padding:12px;border-radius:9px}
+.stats{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.stat{background:#eff6ff;padding:13px;border-radius:10px}
+.stat strong{display:block;font-size:20px;margin-top:5px}
+@media print{header,.no-print{display:none!important}.container{padding:0}.card{box-shadow:none}}
+</style>
+</head>
+<body>
+
+<header>
+<h2>📦 Digital Wani</h2>
+<p>दुकानदार स्टॉक व्यवस्थापन</p>
+</header>
+
+<div class="container">
+
+<div class="card">
+<h3>📊 स्टॉक सारांश</h3>
+<div class="stats">
+ <div class="stat">एकूण वस्तू<strong id="itemCount">0</strong></div>
+ <div class="stat">एकूण नग<strong id="totalQty">0</strong></div>
+ <div class="stat">खरेदी किंमत<strong id="stockValue">₹0.00</strong></div>
+ <div class="stat">कमी स्टॉक<strong id="lowCount">0</strong></div>
+</div>
+</div>
+
+<div class="card no-print">
+<h3>➕ नवीन वस्तू जोडा</h3>
+
+<label>वस्तूचे नाव</label>
+<input id="name" placeholder="उदा. साखर, तेल, साबण">
+
+<label>एकक</label>
+<select id="unit">
+<option value="नग">नग</option>
+<option value="किलो">किलो</option>
+<option value="ग्रॅम">ग्रॅम</option>
+<option value="लिटर">लिटर</option>
+<option value="पॅकेट">पॅकेट</option>
+<option value="डझन">डझन</option>
+<option value="मीटर">मीटर</option>
+<option value="बॉक्स">बॉक्स</option>
+<option value="इतर">इतर</option>
+</select>
+
+<label>खरेदी दर (₹)</label>
+<input type="number" id="buyRate" min="0" step="0.01" placeholder="खरेदी किंमत">
+
+<label>विक्री दर (₹)</label>
+<input type="number" id="sellRate" min="0" step="0.01" placeholder="विक्री किंमत">
+
+<label>सुरुवातीचा स्टॉक</label>
+<input type="number" id="quantity" min="0" step="0.01" placeholder="उपलब्ध प्रमाण">
+
+<label>किमान स्टॉक सूचना</label>
+<input type="number" id="minStock" min="0" step="0.01" value="5">
+
+<button class="primary" id="addBtn">वस्तू सेव्ह करा</button>
+</div>
+
+<div class="card">
+<h3>🔎 स्टॉक शोधा</h3>
+<input id="search" placeholder="वस्तूचे नाव शोधा...">
+<div id="status">स्टॉक लोड होत आहे...</div>
+<div id="stockList"></div>
+</div>
+
+<div class="no-print">
+<a class="linkbtn grey" href="shopkeeper-dashboard.html">← Dashboard</a>
+<a class="linkbtn primary" href="shopkeeper-billing.html">नवीन बिल</a>
+</div>
+
+</div>
+
+<script type="module">
+import {auth,db} from "./firebase-config.js";
+
+import {onAuthStateChanged} from "https://www.gstatic.com/firebasejs/11.6.0/firebase-auth.js";
+
+import {
+ collection,doc,addDoc,getDocs,getDoc,query,where,
+ updateDoc,serverTimestamp
+} from "https://www.gstatic.com/firebasejs/11.6.0/firebase-firestore.js";
+
+const $=id=>document.getElementById(id);
+let currentUser=null;
+let stockItems=[];
+
+function money(value){
+ return "₹"+Number(value||0).toFixed(2);
+}
+
+function showStatus(message){
+ $("status").textContent=message;
+}
+
+async function loadStock(){
+ try{
+  const q=query(
+   collection(db,"shopkeeperStock"),
+   where("shopkeeperId","==",currentUser.uid)
+  );
+
+  const snap=await getDocs(q);
+  stockItems=snap.docs.map(d=>({
+   id:d.id,...d.data()
+  }));
+
+  stockItems.sort((a,b)=>(a.name||"").localeCompare(b.name||""));
+
+  showStatus("एकूण "+stockItems.length+" वस्तू मिळाल्या.");
+  renderStock();
+
+ }catch(error){
+  console.error(error);
+  showStatus("स्टॉक लोड झाला नाही. Firestore Rules तपासा.");
+ }
+}
+
+function renderStock(){
+ const search=$("search").value.trim().toLowerCase();
+
+ const filtered=stockItems.filter(item=>
+  (item.name||"").toLowerCase().includes(search)
+ );
+
+ $("stockList").replaceChildren();
+
+ let totalQty=0;
+ let stockValue=0;
+ let lowCount=0;
+
+ stockItems.forEach(item=>{
+  const qty=Number(item.quantity)||0;
+  totalQty+=qty;
+  stockValue+=qty*(Number(item.buyRate)||0);
+  if(qty<=Number(item.minStock||0))lowCount++;
+ });
+
+ $("itemCount").textContent=stockItems.length;
+ $("totalQty").textContent=totalQty;
+ $("stockValue").textContent=money(stockValue);
+ $("lowCount").textContent=lowCount;
+
+ if(!filtered.length){
+  const empty=document.createElement("p");
+  empty.textContent="वस्तू सापडली नाही.";
+  $("stockList").appendChild(empty);
+  return;
+ }
+
+ filtered.forEach(item=>{
+  const box=document.createElement("div");
+  box.className="stock";
+
+  const title=document.createElement("h3");
+  title.textContent=item.name||"वस्तू";
+  box.appendChild(title);
+
+  const qty=Number(item.quantity)||0;
+  const min=Number(item.minStock)||0;
+
+  const details=[
+   ["खरेदी दर",money(item.buyRate)],
+   ["विक्री दर",money(item.sellRate)],
+   ["उपलब्ध स्टॉक",qty+" "+(item.unit||"नग")],
+   ["किमान स्टॉक",min+" "+(item.unit||"नग")]
+  ];
+
+  details.forEach(([label,value])=>{
+   const row=document.createElement("div");
+   row.className="row";
+   const a=document.createElement("span");
+   a.textContent=label;
+   const b=document.createElement("strong");
+   b.textContent=value;
+   row.append(a,b);
+   box.appendChild(row);
+  });
+
+  const warning=document.createElement("p");
+  warning.className=qty<=min?"low":"good";
+  warning.textContent=qty<=min?"⚠️ स्टॉक कमी आहे":"✓ स्टॉक उपलब्ध आहे";
+  box.appendChild(warning);
+
+  const controls=document.createElement("div");
+  controls.className="no-print";
+
+  const add=document.createElement("button");
+  add.className="green";
+  add.textContent="+ स्टॉक वाढवा";
+  add.onclick=()=>changeStock(item,1);
+
+  const reduce=document.createElement("button");
+  reduce.className="red";
+  reduce.textContent="- स्टॉक कमी करा";
+  reduce.onclick=()=>changeStock(item,-1);
+
+  const edit=document.createElement("button");
+  edit.className="grey";
+  edit.textContent="दर / किमान स्टॉक बदला";
+  edit.onclick=()=>editItem(item);
+
+  controls.append(add,reduce,edit);
+  box.appendChild(controls);
+
+  $("stockList").appendChild(box);
+ });
+}
+
+async function changeStock(item,direction){
+ const current=Number(item.quantity)||0;
+ const message=direction===1
+  ?"किती स्टॉक वाढवायचा?"
+  :"किती स्टॉक कमी करायचा?";
+
+ const value=prompt(message,"1");
+ if(value===null)return;
+
+ const amount=Number(value);
+ if(!Number.isFinite(amount)||amount<=0){
+  alert("योग्य प्रमाण टाका.");
+  return;
+ }
+
+ const next=current+(direction*amount);
+
+ if(next<0){
+  alert("उपलब्ध स्टॉकपेक्षा जास्त कमी करता येणार नाही.");
+  return;
+ }
+
+ try{
+  await updateDoc(doc(db,"shopkeeperStock",item.id),{
+   quantity:next,
+   updatedAt:serverTimestamp()
+  });
+  await loadStock();
+ }catch(error){
+  console.error(error);
+  alert("स्टॉक बदलता आला नाही. Firestore Rules तपासा.");
+ }
+}
+
+async function editItem(item){
+ const buy=prompt("नवीन खरेदी दर",String(item.buyRate??0));
+ if(buy===null)return;
+
+ const sell=prompt("नवीन विक्री दर",String(item.sellRate??0));
+ if(sell===null)return;
+
+ const min=prompt("नवीन किमान स्टॉक",String(item.minStock??5));
+ if(min===null)return;
+
+ const buyRate=Number(buy);
+ const sellRate=Number(sell);
+ const minStock=Number(min);
+
+ if(![buyRate,sellRate,minStock].every(Number.isFinite)
+ ||buyRate<0||sellRate<0||minStock<0){
+  alert("किंमत आणि प्रमाण योग्य टाका.");
+  return;
+ }
+
+ try{
+  await updateDoc(doc(db,"shopkeeperStock",item.id),{
+   buyRate,sellRate,minStock,
+   updatedAt:serverTimestamp()
+  });
+  await loadStock();
+ }catch(error){
+  console.error(error);
+  alert("माहिती बदलता आली नाही. Firestore Rules तपासा.");
+ }
+}
+
+$("addBtn").addEventListener("click",async()=>{
+ const name=$("name").value.trim();
+ const unit=$("unit").value;
+ const buyRate=Number($("buyRate").value);
+ const sellRate=Number($("sellRate").value);
+ const quantity=Number($("quantity").value);
+ const minStock=Number($("minStock").value);
+
+ if(!name){
+  alert("वस्तूचे नाव टाका.");
+  return;
+ }
+
+ if(![
+  buyRate,sellRate,quantity,minStock
+ ].every(Number.isFinite)||
+ buyRate<0||sellRate<0||quantity<0||minStock<0){
+  alert("सर्व दर आणि प्रमाण योग्य टाका.");
+  return;
+ }
+
+ if(stockItems.some(x=>
+  (x.name||"").toLowerCase()===name.toLowerCase()
+  &&(x.unit||"नग")===unit
+ )){
+  alert("ही वस्तू आधीच नोंदवली आहे.");
+  return;
+ }
+
+ $("addBtn").disabled=true;
+
+ try{
+  await addDoc(collection(db,"shopkeeperStock"),{
+   shopkeeperId:currentUser.uid,
+   name,unit,buyRate,sellRate,quantity,minStock,
+   createdAt:serverTimestamp(),
+   updatedAt:serverTimestamp()
+  });
+
+  $("name").value="";
+  $("buyRate").value="";
+  $("sellRate").value="";
+  $("quantity").value="";
+  $("minStock").value="5";
+
+  alert("वस्तू यशस्वीपणे सेव्ह झाली.");
+  await loadStock();
+
+ }catch(error){
+  console.error(error);
+  alert("वस्तू सेव्ह झाली नाही. Firestore Rules तपासणे आवश्यक आहे.");
+ }finally{
+  $("addBtn").disabled=false;
+ }
+});
+
+$("search").addEventListener("input",renderStock);
+
+onAuthStateChanged(auth,async user=>{
+ if(!user){
+  location.replace("shopkeeper-login.html");
+  return;
+ }
+
+ currentUser=user;
+
+ try{
+  const profile=await getDoc(doc(db,"shopkeepers",user.uid));
+
+  if(!profile.exists()){
+   showStatus("दुकानदाराची माहिती सापडली नाही.");
+   return;
+  }
+
+  const data=profile.data();
+
+  if(data.approval!=="approved"||data.membership!=="active"){
+   showStatus("Admin मंजुरी आणि सक्रिय सदस्यत्व आवश्यक आहे.");
+   return;
+  }
+
+  await loadStock();
+
+ }catch(error){
+  console.error(error);
+  showStatus("माहिती मिळवताना अडचण आली.");
+ }
+});
+</script>
+</body>
+</html>
