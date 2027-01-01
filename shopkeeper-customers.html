@@ -1,0 +1,378 @@
+
+<!DOCTYPE html>
+<html lang="mr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#075985">
+<title>ग्राहक व्यवस्थापन | Digital Wani</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;font-family:Arial,sans-serif;background:#f1f5f9;color:#172554}
+header{background:linear-gradient(135deg,#075985,#0284c7);color:white;padding:20px}
+header h2{margin:0}
+.container{max-width:950px;margin:auto;padding:15px}
+.card{background:white;padding:17px;border-radius:14px;margin:14px 0;box-shadow:0 3px 12px #0001}
+.stats{display:grid;grid-template-columns:repeat(2,1fr);gap:10px}
+.stat{background:#eff6ff;padding:14px;border-radius:10px}
+.stat span{font-size:13px;color:#475569}
+.stat strong{display:block;font-size:21px;margin-top:7px}
+input{width:100%;padding:12px;border:1px solid #cbd5e1;border-radius:8px;margin:6px 0 12px;font-size:15px}
+button,.linkbtn{border:0;border-radius:8px;padding:11px 15px;font-weight:bold;cursor:pointer;text-decoration:none;display:inline-block;margin:3px}
+.primary{background:#075985;color:white}
+.green{background:#15803d;color:white}
+.grey{background:#e2e8f0;color:#172554}
+.customer{background:white;border:1px solid #cbd5e1;border-radius:12px;padding:15px;margin:12px 0}
+.customer h3{margin:0 0 10px;color:#075985}
+.row{display:flex;justify-content:space-between;gap:10px;padding:8px 0;border-bottom:1px solid #e2e8f0}
+.small{font-size:13px;color:#64748b}
+#status{background:#e0f2fe;padding:12px;border-radius:9px}
+@media(max-width:500px){.stat strong{font-size:18px}}
+@media print{header,.no-print{display:none!important}.container{padding:0}.card{box-shadow:none}}
+</style>
+</head>
+<body>
+
+<header>
+<h2>👥 Digital Wani</h2>
+<p>दुकान ग्राहक व्यवस्थापन</p>
+</header>
+
+<div class="container">
+
+<div class="card">
+<h3>📊 ग्राहक सारांश</h3>
+<div class="stats">
+ <div class="stat">
+  <span>एकूण ग्राहक</span>
+  <strong id="customerCount">0</strong>
+ </div>
+ <div class="stat">
+  <span>एकूण खरेदी</span>
+  <strong id="totalSales">₹0.00</strong>
+ </div>
+ <div class="stat">
+  <span>एकूण जमा</span>
+  <strong id="totalReceived">₹0.00</strong>
+ </div>
+ <div class="stat">
+  <span>एकूण बाकी</span>
+  <strong id="totalDue">₹0.00</strong>
+ </div>
+</div>
+</div>
+
+<div class="card no-print">
+<h3>🔎 ग्राहक शोधा</h3>
+<input id="search" placeholder="ग्राहकाचे नाव किंवा मोबाइल नंबर टाका">
+</div>
+
+<div class="card">
+<h3>📋 ग्राहक यादी</h3>
+<div id="customerList">माहिती लोड होत आहे...</div>
+</div>
+
+<div class="card no-print">
+<button class="green" id="printBtn">🖨️ ग्राहक यादी प्रिंट करा</button>
+<a class="linkbtn grey" href="shopkeeper-dashboard.html">← Dashboard</a>
+</div>
+
+<div id="status">माहिती लोड होत आहे...</div>
+
+</div>
+
+<script type="module">
+import {auth,db} from "./firebase-config.js";
+
+import {
+ onAuthStateChanged
+} from "https://www.gstatic.com/firebasejs/11.6.0/firebase-auth.js";
+
+import {
+ collection,query,where,getDocs,doc,getDoc
+} from "https://www.gstatic.com/firebasejs/11.6.0/firebase-firestore.js";
+
+const $=id=>document.getElementById(id);
+
+let currentUser=null;
+let bills=[];
+let payments=[];
+let customers=[];
+
+function money(value){
+ return "₹"+Number(value||0).toFixed(2);
+}
+
+function getCustomerKey(b){
+ const mobile=String(b.mobile||"").trim();
+ if(mobile)return "M:"+mobile;
+
+ const name=String(b.customerName||"").trim().toLowerCase();
+ return "N:"+name;
+}
+
+function buildCustomers(){
+ const map=new Map();
+
+ bills.forEach(b=>{
+  const key=getCustomerKey(b);
+
+  if(!map.has(key)){
+   map.set(key,{
+    key,
+    name:b.customerName||"नाव उपलब्ध नाही",
+    mobile:b.mobile||"",
+    bills:[],
+    sales:0,
+    received:0,
+    due:0,
+    creditPayments:0
+   });
+  }
+
+  const c=map.get(key);
+
+  if(!c.name&&b.customerName)c.name=b.customerName;
+  if(!c.mobile&&b.mobile)c.mobile=b.mobile;
+
+  c.bills.push(b);
+  c.sales+=Number(b.total||0);
+  c.received+=Number(b.received||0);
+  c.due+=Math.max(0,Number(b.balance||0));
+ });
+
+ const billKeyMap=new Map();
+
+ bills.forEach(b=>{
+  billKeyMap.set(b.id,getCustomerKey(b));
+ });
+
+ payments.forEach(p=>{
+  const key=billKeyMap.get(p.billId);
+
+  if(!key)return;
+
+  const c=map.get(key);
+
+  if(c){
+   c.creditPayments+=Number(p.amount||0);
+   c.received+=Number(p.amount||0);
+  }
+ });
+
+ customers=[...map.values()].map(c=>{
+  c.due=Math.max(0,c.due-c.creditPayments);
+  return c;
+ }).sort((a,b)=>a.name.localeCompare(b.name,"mr"));
+
+}
+
+function render(){
+ const search=$("search").value.trim().toLowerCase();
+
+ const filtered=customers.filter(c=>{
+  return (
+   String(c.name).toLowerCase().includes(search)||
+   String(c.mobile).toLowerCase().includes(search)
+  );
+ });
+
+ $("customerCount").textContent=customers.length;
+
+ $("totalSales").textContent=money(
+  customers.reduce((s,c)=>s+c.sales,0)
+ );
+
+ $("totalReceived").textContent=money(
+  customers.reduce((s,c)=>s+c.received,0)
+ );
+
+ $("totalDue").textContent=money(
+  customers.reduce((s,c)=>s+c.due,0)
+ );
+
+ $("customerList").replaceChildren();
+
+ if(!filtered.length){
+  const p=document.createElement("p");
+  p.textContent="ग्राहक सापडला नाही.";
+  $("customerList").appendChild(p);
+  return;
+ }
+
+ filtered.forEach(c=>{
+  const box=document.createElement("div");
+  box.className="customer";
+
+  const h=document.createElement("h3");
+  h.textContent=c.name;
+  box.appendChild(h);
+
+  const fields=[
+   ["मोबाइल",c.mobile||"-"],
+   ["एकूण बिले",c.bills.length],
+   ["एकूण खरेदी",money(c.sales)],
+   ["एकूण जमा",money(c.received)],
+   ["बाकी उधारी",money(c.due)]
+  ];
+
+  fields.forEach(([label,value])=>{
+   const row=document.createElement("div");
+   row.className="row";
+
+   const left=document.createElement("span");
+   left.textContent=label;
+
+   const right=document.createElement("strong");
+   right.textContent=String(value);
+
+   row.append(left,right);
+   box.appendChild(row);
+  });
+
+  if(c.mobile){
+   const phone=c.mobile.replace(/\D/g,"");
+
+   const whatsapp=document.createElement("a");
+   whatsapp.className="linkbtn green";
+   whatsapp.textContent="WhatsApp संपर्क";
+   whatsapp.href="https://wa.me/91"+phone;
+   whatsapp.target="_blank";
+   whatsapp.rel="noopener noreferrer";
+   box.appendChild(whatsapp);
+  }
+
+  const history=document.createElement("button");
+  history.className="primary";
+  history.textContent="खरेदी इतिहास पहा";
+
+  history.addEventListener("click",()=>{
+   showHistory(c);
+  });
+
+  box.appendChild(history);
+  $("customerList").appendChild(box);
+ });
+}
+
+function showHistory(customer){
+ const old=document.getElementById("historyBox");
+ if(old)old.remove();
+
+ const box=document.createElement("div");
+ box.id="historyBox";
+ box.className="card";
+
+ const heading=document.createElement("h3");
+ heading.textContent=customer.name+" - खरेदी इतिहास";
+ box.appendChild(heading);
+
+ const sorted=[...customer.bills].sort((a,b)=>
+  (b.date||"").localeCompare(a.date||"")
+ );
+
+ sorted.forEach(b=>{
+  const row=document.createElement("div");
+  row.className="customer";
+
+  const title=document.createElement("strong");
+  title.textContent="बिल क्रमांक: "+(b.billNo||"-");
+  row.appendChild(title);
+
+  const fields=[
+   ["तारीख",b.date||"-"],
+   ["एकूण",money(b.total)],
+   ["बिलावर जमा",money(b.received)],
+   ["बिलावर बाकी",money(b.balance)]
+  ];
+
+  fields.forEach(([label,value])=>{
+   const line=document.createElement("div");
+   line.className="row";
+   line.textContent=label+": "+value;
+   row.appendChild(line);
+  });
+
+  box.appendChild(row);
+ });
+
+ const close=document.createElement("button");
+ close.className="grey";
+ close.textContent="इतिहास बंद करा";
+ close.addEventListener("click",()=>box.remove());
+ box.appendChild(close);
+
+ const list=$("customerList");
+ list.prepend(box);
+ box.scrollIntoView({behavior:"smooth",block:"start"});
+}
+
+async function loadData(){
+ try{
+  const billQuery=query(
+   collection(db,"shopkeeperBills"),
+   where("shopkeeperId","==",currentUser.uid)
+  );
+
+  const paymentQuery=query(
+   collection(db,"shopkeeperCreditPayments"),
+   where("shopkeeperId","==",currentUser.uid)
+  );
+
+  const [billSnap,paymentSnap]=await Promise.all([
+   getDocs(billQuery),
+   getDocs(paymentQuery)
+  ]);
+
+  bills=billSnap.docs.map(d=>({id:d.id,...d.data()}));
+  payments=paymentSnap.docs.map(d=>({id:d.id,...d.data()}));
+
+  buildCustomers();
+  render();
+
+  $("status").textContent="ग्राहकांची माहिती अपडेट झाली.";
+
+ }catch(error){
+  console.error(error);
+  $("status").textContent=
+   "माहिती लोड झाली नाही. Firestore Rules किंवा नेटवर्क तपासा.";
+ }
+}
+
+$("search").addEventListener("input",render);
+$("printBtn").addEventListener("click",()=>window.print());
+
+onAuthStateChanged(auth,async user=>{
+ if(!user){
+  location.replace("shopkeeper-login.html");
+  return;
+ }
+
+ currentUser=user;
+
+ try{
+  const profile=await getDoc(doc(db,"shopkeepers",user.uid));
+
+  if(!profile.exists()){
+   $("status").textContent="दुकानदाराची माहिती सापडली नाही.";
+   return;
+  }
+
+  const data=profile.data();
+
+  if(data.approval!=="approved"||data.membership!=="active"){
+   $("status").textContent="Admin मंजुरी आणि सक्रिय सदस्यत्व आवश्यक आहे.";
+   return;
+  }
+
+  await loadData();
+
+ }catch(error){
+  console.error(error);
+  $("status").textContent="माहिती मिळवताना अडचण आली.";
+ }
+});
+</script>
+
+</body>
+</html>
