@@ -18,14 +18,16 @@ input,select,textarea{border:1px solid #aaa}
 button{background:#1d4ed8;color:white;border:0;margin-top:16px;cursor:pointer}
 button:disabled{opacity:.6}
 .fee{background:#dbeafe;padding:14px;text-align:center;border-radius:10px}
-#message{margin-top:14px;text-align:center}
+#message{margin-top:14px;text-align:center;overflow-wrap:anywhere}
 </style>
 </head>
 <body>
+
 <header>
 <h1>🛠️ Digital Wani</h1>
 <p>आपला तालुका • आपली माणसं • आपला व्यवसाय</p>
 </header>
+
 <main>
 <form id="professionalForm">
 <h2>व्यावसायिक नोंदणी</h2>
@@ -55,7 +57,7 @@ button:disabled{opacity:.6}
 </select>
 
 <label for="mobile">मोबाईल नंबर</label>
-<input id="mobile" type="tel" pattern="[0-9]{10}" maxlength="10" required>
+<input id="mobile" type="tel" inputmode="numeric" pattern="[0-9]{10}" maxlength="10" required>
 
 <label for="village">गाव</label>
 <input id="village" required>
@@ -87,7 +89,8 @@ button:disabled{opacity:.6}
 import {auth,db} from "./firebase-config.js";
 
 import {
-createUserWithEmailAndPassword,signOut
+createUserWithEmailAndPassword,
+signOut
 } from "https://www.gstatic.com/firebasejs/11.6.0/firebase-auth.js";
 
 import {
@@ -101,24 +104,25 @@ const val=id=>document.getElementById(id).value.trim();
 
 form.addEventListener("submit",async e=>{
 e.preventDefault();
+
+if(!form.reportValidity())return;
+
 btn.disabled=true;
+message.style.color="#1d4ed8";
 message.textContent="नोंदणी सुरू आहे...";
 
+let newUser=null;
+
 try{
-let user=auth.currentUser;
-
-if(!user){
 const result=await createUserWithEmailAndPassword(
-auth,val("email"),val("password")
+auth,
+val("email"),
+val("password")
 );
-user=result.user;
-}
 
-if(user.email!==val("email")){
-throw new Error("कृपया योग्य ई-मेलने नोंदणी करा.");
-}
+newUser=result.user;
 
-await setDoc(doc(db,"professionals",user.uid),{
+await setDoc(doc(db,"professionals",newUser.uid),{
 name:val("name"),
 businessName:val("businessName"),
 profession:val("profession"),
@@ -128,7 +132,7 @@ taluka:val("taluka"),
 district:val("district"),
 address:val("address"),
 experience:Number(val("experience")),
-email:user.email,
+email:newUser.email,
 role:"professional",
 approval:"pending",
 membership:"pending",
@@ -137,16 +141,32 @@ durationMonths:3,
 createdAt:serverTimestamp()
 });
 
-message.textContent="नोंदणी झाली. Admin मंजुरी बाकी आहे.";
-form.querySelectorAll("input,select,textarea,button")
-.forEach(el=>el.disabled=true);
 await signOut(auth);
 
+message.style.color="green";
+message.textContent="नोंदणी यशस्वी झाली! Admin मंजुरी मिळाल्यानंतर पुढील प्रक्रिया करता येईल.";
+
+form.reset();
+form.querySelectorAll("input,select,textarea").forEach(el=>el.disabled=true);
+btn.textContent="नोंदणी पूर्ण";
+
 }catch(error){
+console.error(error);
+message.style.color="red";
 message.textContent="नोंदणी पूर्ण झाली नाही: "+error.message;
+
+if(newUser){
+try{
+await signOut(auth);
+}catch(signOutError){
+console.error(signOutError);
+}
+}
+
 btn.disabled=false;
 }
 });
 </script>
+
 </body>
 </html>
