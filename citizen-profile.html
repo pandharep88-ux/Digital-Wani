@@ -1,0 +1,121 @@
+
+<!DOCTYPE html>
+<html lang="mr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>माझी माहिती - Digital Wani</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;padding:20px;font-family:Arial;background:#eef4f8;color:#17324a}
+.box{max-width:500px;margin:20px auto;background:white;padding:22px;border-radius:15px;box-shadow:0 3px 15px #0002}
+h2{text-align:center;color:#075985}
+.item{padding:12px;margin:9px 0;background:#f1f5f9;border-radius:8px;overflow-wrap:anywhere}
+.item strong{display:block;color:#075985;margin-bottom:5px}
+button{width:100%;padding:13px;margin-top:10px;border:0;border-radius:8px;background:#087eaa;color:white;font-size:16px;cursor:pointer}
+.logout{background:#dc2626}
+a{color:#087eaa}
+#message{text-align:center}
+</style>
+</head>
+<body>
+
+<div class="box">
+<h2>👤 माझी माहिती</h2>
+<p id="message">माहिती लोड होत आहे...</p>
+
+<div id="profile" hidden>
+<div class="item"><strong>पूर्ण नाव</strong><span id="name"></span></div>
+<div class="item"><strong>मोबाईल नंबर</strong><span id="mobile"></span></div>
+<div class="item"><strong>गाव</strong><span id="village"></span></div>
+<div class="item"><strong>पूर्ण पत्ता</strong><span id="address"></span></div>
+<div class="item"><strong>ई-मेल</strong><span id="email"></span></div>
+<div class="item"><strong>सदस्यत्व प्रकार</strong><span id="membershipType"></span></div>
+<div class="item"><strong>सदस्यत्व स्थिती</strong><span id="membershipStatus"></span></div>
+<div class="item"><strong>सदस्यत्व समाप्ती तारीख</strong><span id="membershipEnd"></span></div>
+
+<button onclick="location.href='citizen-dashboard.html'">
+Dashboard वर जा
+</button>
+
+<button class="logout" id="logoutBtn">Logout</button>
+</div>
+</div>
+
+<script type="module">
+import {auth,db} from "./firebase-config.js";
+
+import {
+onAuthStateChanged,signOut
+} from "https://www.gstatic.com/firebasejs/11.6.0/firebase-auth.js";
+
+import {
+doc,getDoc
+} from "https://www.gstatic.com/firebasejs/11.6.0/firebase-firestore.js";
+
+const message=document.getElementById("message");
+const profile=document.getElementById("profile");
+
+function show(id,value){
+document.getElementById(id).textContent=value || "माहिती उपलब्ध नाही";
+}
+
+function formatDate(value){
+if(!value)return "लागू नाही";
+const date=value.toDate ? value.toDate() : new Date(value);
+if(isNaN(date.getTime()))return "उपलब्ध नाही";
+return date.toLocaleDateString("mr-IN");
+}
+
+onAuthStateChanged(auth,async user=>{
+if(!user){
+location.replace("citizen-login.html");
+return;
+}
+
+try{
+const snap=await getDoc(doc(db,"citizens",user.uid));
+
+if(!snap.exists()){
+message.textContent="नागरिक माहिती सापडली नाही.";
+return;
+}
+
+const data=snap.data();
+
+show("name",data.name);
+show("mobile",data.mobile);
+show("village",data.village);
+show("address",data.address);
+show("email",data.email || user.email);
+
+show("membershipType",
+data.membership==="active" ? "Paid Membership" : "Basic Membership");
+
+let status="Basic - मोफत";
+if(data.membership==="active")status="Active - सक्रिय";
+if(data.membership==="expired")status="Expired - समाप्त";
+show("membershipStatus",status);
+
+show("membershipEnd",formatDate(data.membershipEnd));
+
+message.textContent="";
+profile.hidden=false;
+
+}catch(error){
+console.error(error);
+message.textContent="माहिती लोड झाली नाही. कृपया पुन्हा प्रयत्न करा.";
+}
+});
+
+document.getElementById("logoutBtn").addEventListener("click",async()=>{
+try{
+await signOut(auth);
+location.replace("citizen-login.html");
+}catch(error){
+message.textContent="Logout झाले नाही: "+error.message;
+}
+});
+</script>
+</body>
+</html>
