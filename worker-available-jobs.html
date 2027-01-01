@@ -1,0 +1,176 @@
+
+<!DOCTYPE html>
+<html lang="mr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>उपलब्ध कामे | Digital Wani</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;font-family:Arial,sans-serif;background:#f1f5f9;color:#172033}
+header{background:linear-gradient(135deg,#075985,#0284c7);color:white;padding:20px}
+header h2{margin:0 0 8px}
+main{max-width:900px;margin:auto;padding:15px}
+.top{display:flex;gap:10px;flex-wrap:wrap;margin-bottom:15px}
+button,.back{border:0;border-radius:8px;padding:11px 15px;background:#075985;color:white;cursor:pointer;text-decoration:none}
+#status{padding:12px;background:#e0f2fe;border-radius:8px;margin-bottom:15px}
+.job{background:white;border-radius:12px;padding:17px;margin:12px 0;box-shadow:0 2px 8px #0001;border-left:5px solid #0284c7}
+.job h3{margin:0 0 10px;color:#075985}
+.info{line-height:1.8;font-size:14px}
+.wage{font-size:21px;font-weight:bold;color:#15803d;margin:10px 0}
+.tag{display:inline-block;background:#dcfce7;color:#166534;padding:5px 9px;border-radius:20px;font-size:12px}
+.empty{text-align:center;background:white;padding:25px;border-radius:10px}
+</style>
+</head>
+<body>
+
+<header>
+<h2>🔨 उपलब्ध कामे</h2>
+<div>Digital Wani | मजूर विभाग</div>
+</header>
+
+<main>
+<div class="top">
+<a class="back" href="worker-dashboard.html">← Dashboard</a>
+<button onclick="loadJobs()">↻ Refresh</button>
+</div>
+
+<div id="status">माहिती लोड होत आहे...</div>
+<div id="jobs"></div>
+</main>
+
+<script type="module">
+import { auth, db } from "./firebase-config.js";
+
+import {
+ onAuthStateChanged,
+ signOut
+} from "https://www.gstatic.com/firebasejs/11.6.0/firebase-auth.js";
+
+import {
+ doc,
+ getDoc,
+ collection,
+ query,
+ where,
+ getDocs
+} from "https://www.gstatic.com/firebasejs/11.6.0/firebase-firestore.js";
+
+const statusBox = document.getElementById("status");
+const jobsBox = document.getElementById("jobs");
+
+let currentUser = null;
+
+function safe(value){
+ return String(value ?? "").replace(/[&<>"']/g, ch => ({
+  "&":"&amp;",
+  "<":"&lt;",
+  ">":"&gt;",
+  '"':"&quot;",
+  "'":"&#039;"
+ }[ch]));
+}
+
+onAuthStateChanged(auth, async user => {
+ if(!user){
+  location.href = "worker-login.html";
+  return;
+ }
+
+ currentUser = user;
+
+ try{
+  const ref = doc(db,"workers",user.uid);
+  const snap = await getDoc(ref);
+
+  if(!snap.exists() || snap.data().role !== "worker"){
+   alert("मजूर खाते उपलब्ध नाही.");
+   await signOut(auth);
+   location.href = "worker-login.html";
+   return;
+  }
+
+  const worker = snap.data();
+
+  if(worker.approval !== "approved" || worker.membership !== "active"){
+   statusBox.textContent = "आपले खाते Admin मंजुरी आणि Active सदस्यत्वानंतर उपलब्ध होईल.";
+   jobsBox.innerHTML = "";
+   return;
+  }
+
+  await loadJobs();
+
+ }catch(error){
+  console.error(error);
+  statusBox.textContent = "माहिती मिळवताना अडचण आली.";
+ }
+});
+
+window.loadJobs = async function(){
+ if(!currentUser) return;
+
+ statusBox.textContent = "उपलब्ध कामे शोधत आहोत...";
+ jobsBox.innerHTML = "";
+
+ try{
+  const q = query(
+   collection(db,"jobs"),
+   where("status","==","open")
+  );
+
+  const result = await getDocs(q);
+
+  if(result.empty){
+   statusBox.textContent = "सध्या कोणतेही नवीन काम उपलब्ध नाही.";
+   return;
+  }
+
+  const list = result.docs.map(d => ({
+   id:d.id,
+   ...d.data()
+  }));
+
+  list.sort((a,b) =>
+   String(b.startDate || "").localeCompare(String(a.startDate || ""))
+  );
+
+  statusBox.textContent = "एकूण उपलब्ध कामे: " + list.length;
+
+  list.forEach(job => {
+   const div = document.createElement("div");
+   div.className = "job";
+
+   div.innerHTML = `
+    <span class="tag">काम उपलब्ध</span>
+    <h3>${safe(job.title)}</h3>
+    <div class="info">
+     <b>व्यवसाय:</b> ${safe(job.businessName)}<br>
+     <b>व्यवसाय प्रकार:</b> ${safe(job.profession)}<br>
+     <b>कामाचा प्रकार:</b> ${safe(job.workType)}<br>
+     <b>गाव:</b> ${safe(job.village)}<br>
+     <b>ठिकाण:</b> ${safe(job.location)}<br>
+     <b>कामाचे दिवस:</b> ${safe(job.days)}<br>
+     <b>मजूर आवश्यक:</b> ${safe(job.workersNeeded)}<br>
+     <b>काम सुरू होण्याची तारीख:</b> ${safe(job.startDate)}
+    </div>
+    <div class="wage">₹${safe(job.wage)} / दिवस</div>
+    <div class="info"><b>कामाचे वर्णन:</b><br>${safe(job.description)}</div>
+   `;
+
+   jobsBox.appendChild(div);
+  });
+
+ }catch(error){
+  console.error(error);
+
+  if(error.code === "permission-denied"){
+   statusBox.textContent = "कामे पाहण्याची परवानगी नाही. खाते मंजूर व Active आहे का ते तपासा.";
+  }else{
+   statusBox.textContent = "कामे लोड झाली नाहीत. कृपया पुन्हा प्रयत्न करा.";
+  }
+ }
+};
+</script>
+
+</body>
+</html>
