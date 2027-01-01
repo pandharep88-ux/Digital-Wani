@@ -2,133 +2,225 @@
 <!DOCTYPE html>
 <html lang="mr">
 <head>
-<meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Digital Wani | मजूर व्यवस्थापन</title>
-<style>
-*{box-sizing:border-box}
-body{margin:0;font-family:Arial,sans-serif;background:#f1f5f9;color:#172554}
-header{background:linear-gradient(120deg,#063970,#087e8b);color:white;padding:20px}
-header h2{margin:0}
-header p{margin:7px 0 0;font-size:13px}
-main{max-width:1000px;margin:auto;padding:16px}
-button{border:0;border-radius:8px;padding:11px 15px;cursor:pointer}
-.back{background:#e2e8f0;color:#172554}
-.search{width:100%;padding:13px;border:1px solid #cbd5e1;border-radius:9px;margin:15px 0;font-size:15px}
-.info{background:#fff7ed;color:#9a3412;padding:13px;border-radius:9px;margin:12px 0}
-.card{background:white;padding:16px;border-radius:12px;margin:12px 0;box-shadow:0 3px 12px #0000000b}
-.card h3{margin:0 0 10px}
-.card p{margin:7px 0;font-size:14px}
-.muted{color:#64748b}
-#message{padding:12px;color:#b91c1c}
-</style>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>मजूर व्यवस्थापन | Digital Wani</title>
+  <style>
+    *{box-sizing:border-box}
+    body{margin:0;font-family:Arial,sans-serif;background:#f1f5f9;color:#172033}
+    header{background:#123b63;color:white;padding:18px}
+    header h2{margin:0 0 12px}
+    button{border:0;border-radius:7px;padding:10px 14px;cursor:pointer;font-weight:bold}
+    .back{background:white;color:#123b63}
+    main{max-width:1100px;margin:20px auto;padding:12px}
+    input{width:100%;padding:13px;border:1px solid #cbd5e1;border-radius:8px;margin:10px 0 18px;font-size:16px}
+    .card{background:white;border-radius:12px;padding:17px;margin-bottom:14px;box-shadow:0 2px 8px #00000010}
+    .card h3{margin:0 0 10px;color:#123b63}
+    .details{line-height:1.8;overflow-wrap:anywhere}
+    .actions{display:flex;gap:10px;flex-wrap:wrap;margin-top:14px}
+    .approve{background:#15803d;color:white}
+    .reject{background:#dc2626;color:white}
+    .status{font-weight:bold}
+    .msg{padding:12px;background:#fff;border-radius:8px;margin:12px 0}
+    .fee{color:#92400e;font-weight:bold}
+  </style>
 </head>
 <body>
+
 <header>
-<h2>👷 मजूर व्यवस्थापन</h2>
-<p>Digital Wani | Admin Control</p>
+  <h2>👷 मजूर व्यवस्थापन</h2>
+  <button class="back" onclick="location.href='admin-dashboard.html'">← डॅशबोर्ड</button>
 </header>
 
 <main>
-<button class="back" onclick="location.href='./admin-dashboard.html'">← Dashboard</button>
-
-<div class="info">
-<strong>मजूर सदस्यता फी:</strong> ₹149 / 3 महिने
-<br>ही नियोजित फी आहे. सध्या कोणतेही पेमेंट घेतले जात नाही.
-</div>
-
-<input class="search" id="search" type="search"
-placeholder="नाव, मोबाईल, गाव किंवा काम शोधा...">
-
-<div id="message">मजुरांची माहिती लोड होत आहे...</div>
-<div id="workers"></div>
+  <h3>मजूर नोंदणी व मंजुरी</h3>
+  <input id="search" type="text" placeholder="नाव / मोबाईल / गाव / काम शोधा...">
+  <div id="message" class="msg">माहिती लोड होत आहे...</div>
+  <div id="workerList"></div>
 </main>
 
 <script type="module">
-import {auth,db} from "./firebase-config.js";
-import {onAuthStateChanged}
-from "https://www.gstatic.com/firebasejs/11.6.0/firebase-auth.js";
-import {doc,getDoc,collection,getDocs}
-from "https://www.gstatic.com/firebasejs/11.6.0/firebase-firestore.js";
+import { auth, db } from "./firebase-config.js";
+import { onAuthStateChanged } from "https://www.gstatic.com/firebasejs/11.6.0/firebase-auth.js";
+import {
+  collection, getDocs, doc, updateDoc
+} from "https://www.gstatic.com/firebasejs/11.6.0/firebase-firestore.js";
 
-const message=document.getElementById("message");
-const workersDiv=document.getElementById("workers");
-const search=document.getElementById("search");
-let allWorkers=[];
+const message = document.getElementById("message");
+const workerList = document.getElementById("workerList");
+const search = document.getElementById("search");
 
-onAuthStateChanged(auth,async(user)=>{
- if(!user){
-  location.replace("./admin-login.html");
-  return;
- }
- try{
-  const adminSnap=await getDoc(doc(db,"admins",user.uid));
-  if(!adminSnap.exists() || adminSnap.data().active!==true){
-   location.replace("./admin-login.html");
-   return;
+let workers = [];
+let adminReady = false;
+
+function showMessage(text){
+  message.textContent = text;
+}
+
+function addText(parent, tag, text, className=""){
+  const el = document.createElement(tag);
+  el.textContent = text;
+  if(className) el.className = className;
+  parent.appendChild(el);
+  return el;
+}
+
+onAuthStateChanged(auth, async (user) => {
+  if(!user){
+    location.href = "admin-login.html";
+    return;
   }
-  await loadWorkers();
- }catch(error){
-  message.textContent="माहिती मिळवता आली नाही. Firestore Rules तपासा.";
- }
+
+  try{
+    const { getDoc } = await import(
+      "https://www.gstatic.com/firebasejs/11.6.0/firebase-firestore.js"
+    );
+
+    const adminSnap = await getDoc(doc(db,"admins",user.uid));
+
+    if(!adminSnap.exists() || adminSnap.data().active !== true){
+      await auth.signOut();
+      location.href = "admin-login.html";
+      return;
+    }
+
+    adminReady = true;
+    await loadWorkers();
+
+  }catch(error){
+    console.error(error);
+    showMessage("Admin तपासणी अयशस्वी. पुन्हा लॉगिन करा.");
+  }
 });
 
 async function loadWorkers(){
- try{
-  const snap=await getDocs(collection(db,"workers"));
-  allWorkers=snap.docs.map(d=>({id:d.id,...d.data()}));
-  renderWorkers(allWorkers);
-  message.textContent=allWorkers.length
-   ? "एकूण मजूर: "+allWorkers.length
-   : "अद्याप मजुरांची नोंद उपलब्ध नाही.";
- }catch(error){
-  message.textContent="मजुरांची माहिती वाचण्याची परवानगी नाही. Firestore Rules पुढील टप्प्यात अपडेट करू.";
- }
+  try{
+    showMessage("मजूर माहिती लोड होत आहे...");
+    const snap = await getDocs(collection(db,"workers"));
+
+    workers = snap.docs.map(item => ({
+      id:item.id,
+      ...item.data()
+    }));
+
+    renderWorkers();
+  }catch(error){
+    console.error(error);
+    showMessage("माहिती मिळाली नाही. Firestore Rules तपासा.");
+  }
 }
 
-function renderWorkers(list){
- workersDiv.innerHTML="";
- list.forEach(w=>{
-  const card=document.createElement("div");
-  card.className="card";
+function renderWorkers(){
+  workerList.replaceChildren();
 
-  const name=document.createElement("h3");
-  name.textContent="👷 "+(w.name||"नाव उपलब्ध नाही");
-  card.appendChild(name);
+  const term = search.value.trim().toLowerCase();
 
-  const fields=[
-   ["मोबाईल",w.mobile],
-   ["गाव",w.village],
-   ["कामाचा प्रकार",w.work||w.workType],
-   ["पत्ता",w.address],
-   ["नोंदणी तारीख",w.createdAt?.toDate?.().toLocaleDateString("mr-IN")]
-  ];
-
-  fields.forEach(([label,value])=>{
-   if(value){
-    const p=document.createElement("p");
-    p.textContent=label+": "+value;
-    card.appendChild(p);
-   }
+  const filtered = workers.filter(w => {
+    const text = [
+      w.name,w.mobile,w.village,w.workType,w.address,w.experience
+    ].join(" ").toLowerCase();
+    return text.includes(term);
   });
 
-  const fee=document.createElement("p");
-  fee.className="muted";
-  fee.textContent="नियोजित सदस्यता: ₹149 / 3 महिने";
-  card.appendChild(fee);
+  showMessage("एकूण मजूर नोंदणी: " + workers.length +
+    " | शोधात मिळाले: " + filtered.length);
 
-  workersDiv.appendChild(card);
- });
+  if(filtered.length === 0){
+    addText(workerList,"p","मजूर नोंदणी सापडली नाही.");
+    return;
+  }
+
+  filtered.forEach(w => {
+    const card = document.createElement("section");
+    card.className = "card";
+
+    addText(card,"h3",w.name || "नाव उपलब्ध नाही");
+
+    const details = document.createElement("div");
+    details.className = "details";
+
+    const rows = [
+      ["मोबाईल",w.mobile],
+      ["काम",w.workType],
+      ["अनुभव",w.experience],
+      ["रोजंदारी",w.dailyWage],
+      ["गाव",w.village],
+      ["तालुका",w.taluka],
+      ["जिल्हा",w.district],
+      ["पत्ता",w.address],
+      ["ई-मेल",w.email],
+      ["नोंदणी स्थिती",w.approval],
+      ["सभासद स्थिती",w.membership]
+    ];
+
+    rows.forEach(([label,value]) => {
+      const p = document.createElement("div");
+      const strong = document.createElement("strong");
+      strong.textContent = label + ": ";
+      p.appendChild(strong);
+      p.appendChild(document.createTextNode(
+        value === undefined || value === null || value === ""
+          ? "माहिती नाही" : String(value)
+      ));
+      details.appendChild(p);
+    });
+
+    card.appendChild(details);
+
+    addText(card,"p","नियोजित फी: ₹149 / 3 महिने","fee");
+
+    const status = addText(
+      card,"p","मंजुरी: " + (w.approval || "pending"),"status"
+    );
+
+    const actions = document.createElement("div");
+    actions.className = "actions";
+
+    const approve = document.createElement("button");
+    approve.className = "approve";
+    approve.textContent = "मंजूर करा";
+    approve.disabled = w.approval === "approved";
+    approve.addEventListener("click",()=>changeApproval(w.id,"approved"));
+
+    const reject = document.createElement("button");
+    reject.className = "reject";
+    reject.textContent = "नामंजूर करा";
+    reject.disabled = w.approval === "rejected";
+    reject.addEventListener("click",()=>changeApproval(w.id,"rejected"));
+
+    actions.append(approve,reject);
+    card.appendChild(actions);
+
+    workerList.appendChild(card);
+  });
 }
 
-search.addEventListener("input",()=>{
- const q=search.value.trim().toLowerCase();
- const filtered=allWorkers.filter(w=>
-  [w.name,w.mobile,w.village,w.work,w.workType,w.address]
-   .some(v=>String(v||"").toLowerCase().includes(q))
- );
- renderWorkers(filtered);
-});
+async function changeApproval(id,status){
+  if(!adminReady) return;
+
+  const confirmText = status === "approved"
+    ? "हा मजूर मंजूर करायचा आहे का?"
+    : "ही नोंदणी नामंजूर करायची आहे का?";
+
+  if(!confirm(confirmText)) return;
+
+  try{
+    await updateDoc(doc(db,"workers",id),{
+      approval:status
+    });
+
+    const worker = workers.find(w=>w.id===id);
+    if(worker) worker.approval = status;
+
+    renderWorkers();
+    alert("मजूर नोंदणी स्थिती अपडेट झाली.");
+  }catch(error){
+    console.error(error);
+    alert("अपडेट झाले नाही. Firestore Rules तपासा.");
+  }
+}
+
+search.addEventListener("input",renderWorkers);
 </script>
 </body>
 </html>
