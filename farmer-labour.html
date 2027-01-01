@@ -1,0 +1,208 @@
+<!DOCTYPE html>
+<html lang="mr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>मजुरी नोंद | Digital Wani</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;font-family:Arial,sans-serif;background:#f0fdf4;color:#173b25}
+header{background:linear-gradient(135deg,#14532d,#16a34a);color:white;text-align:center;padding:22px}
+main{max-width:850px;margin:auto;padding:15px}
+.card{background:white;padding:18px;border-radius:14px;margin:12px 0;box-shadow:0 3px 12px #0001}
+label{display:block;margin-top:12px;font-weight:bold}
+input,textarea,button{font:inherit;padding:11px;border-radius:8px}
+input,textarea{width:100%;border:1px solid #94a3b8;margin-top:5px}
+button{background:#15803d;color:white;border:0;cursor:pointer;margin:5px 0}
+button:disabled{opacity:.5;cursor:not-allowed}
+.back{background:#475569}
+.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.stat{background:#dcfce7;padding:12px;border-radius:10px;text-align:center}
+strong{display:block;font-size:21px;margin-top:5px}
+.red{color:#b91c1c}
+.entry{padding:12px 0;border-bottom:1px solid #ddd}
+@media(max-width:500px){.stats{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<header>
+<h2>🌾 शेतमजूर मजुरी नोंद</h2>
+Digital Wani
+</header>
+<main>
+<button class="back" onclick="location.href='farmer-dashboard.html'">← मागे</button>
+
+<div class="card">
+<h3>नवीन मजुरी नोंद</h3>
+<form id="form">
+<label>मजुराचे नाव</label>
+<input id="name" required>
+
+<label>मोबाइल नंबर</label>
+<input id="mobile" type="tel" pattern="[0-9]{10}" maxlength="10" required>
+
+<label>कामाचे नाव</label>
+<input id="work" placeholder="उदा. कापूस वेचणी" required>
+
+<label>पीक</label>
+<input id="crop" required>
+
+<label>तारीख</label>
+<input id="date" type="date" required>
+
+<label>कामाचे दिवस</label>
+<input id="days" type="number" min="0.5" step="0.5" required>
+
+<label>रोजची मजुरी ₹</label>
+<input id="rate" type="number" min="1" step="0.01" required>
+
+<label>दिलेली मजुरी ₹</label>
+<input id="paid" type="number" min="0" step="0.01" value="0" required>
+
+<div class="stats">
+<div class="stat">एकूण मजुरी<strong id="total">₹0</strong></div>
+<div class="stat">दिलेली<strong id="given">₹0</strong></div>
+<div class="stat">बाकी<strong class="red" id="due">₹0</strong></div>
+</div>
+
+<button id="save" disabled>💾 नोंद सेव्ह करा</button>
+</form>
+<p id="status">लोड होत आहे...</p>
+</div>
+
+<div class="card">
+<h3>📊 महिन्यानुसार मजुरी</h3>
+<input type="month" id="month">
+<div class="stats">
+<div class="stat">एकूण मजुरी<strong id="monthTotal">₹0</strong></div>
+<div class="stat">दिलेली<strong id="monthPaid">₹0</strong></div>
+<div class="stat">बाकी<strong class="red" id="monthDue">₹0</strong></div>
+</div>
+<div id="history"></div>
+</div>
+</main>
+
+<script type="module">
+import {auth,db} from "./firebase-config.js";
+import {onAuthStateChanged} from "https://www.gstatic.com/firebasejs/11.6.0/firebase-auth.js";
+import {doc,getDoc,collection,query,where,getDocs,addDoc,serverTimestamp} from "https://www.gstatic.com/firebasejs/11.6.0/firebase-firestore.js";
+
+const $=id=>document.getElementById(id);
+const money=n=>"₹"+Number(n||0).toLocaleString("en-IN",{maximumFractionDigits:2});
+const round=n=>Math.round(n*100)/100;
+let uid=null;
+let records=[];
+
+const now=new Date();
+const today=now.getFullYear()+"-"+
+String(now.getMonth()+1).padStart(2,"0")+"-"+
+String(now.getDate()).padStart(2,"0");
+
+$("date").value=today;
+$("month").value=today.slice(0,7);
+
+function calculate(){
+const total=round(Number($("days").value)*Number($("rate").value));
+const paid=Number($("paid").value)||0;
+const due=round(total-paid);
+$("total").textContent=money(total);
+$("given").textContent=money(paid);
+$("due").textContent=money(due);
+return {total,paid,due};
+}
+
+function render(){
+const rows=records.filter(x=>
+!$("month").value||x.date?.startsWith($("month").value));
+$("monthTotal").textContent=money(rows.reduce((s,x)=>s+x.total,0));
+$("monthPaid").textContent=money(rows.reduce((s,x)=>s+x.paid,0));
+$("monthDue").textContent=money(rows.reduce((s,x)=>s+x.due,0));
+$("history").replaceChildren();
+rows.sort((a,b)=>b.date.localeCompare(a.date));
+
+for(const x of rows){
+const div=document.createElement("div");
+div.className="entry";
+div.textContent=x.date+" | "+x.name+" | "+x.mobile+
+" | "+x.work+" | "+x.crop+
+" | दिवस: "+x.days+" | रोज: "+money(x.rate)+
+" | एकूण: "+money(x.total)+" | दिले: "+money(x.paid)+
+" | बाकी: "+money(x.due);
+$("history").append(div);
+}
+if(!rows.length)$("history").textContent="मजुरीची नोंद नाही.";
+}
+
+async function load(){
+const snap=await getDocs(query(
+collection(db,"farmerLabour"),where("farmerId","==",uid)));
+records=snap.docs.map(d=>d.data());
+render();
+}
+
+onAuthStateChanged(auth,async user=>{
+uid=null;
+$("save").disabled=true;
+try{
+if(!user){
+$("status").textContent="शेतकरी लॉगिन आवश्यक आहे.";
+return;
+}
+const p=await getDoc(doc(db,"farmers",user.uid));
+if(!p.exists()||p.data().approval!=="approved"||
+p.data().membership!=="active"){
+$("status").textContent="सदस्यत्व सक्रिय असणे आवश्यक आहे.";
+return;
+}
+uid=user.uid;
+await load();
+$("save").disabled=false;
+$("status").textContent="";
+}catch(e){
+$("status").textContent="त्रुटी: "+e.message;
+}
+});
+
+$("form").oninput=calculate;
+$("month").onchange=render;
+
+$("form").onsubmit=async e=>{
+e.preventDefault();
+if(!uid)return;
+const {total,paid,due}=calculate();
+if(due<0){
+$("status").textContent="दिलेली रक्कम एकूण मजुरीपेक्षा जास्त आहे.";
+return;
+}
+const data={
+farmerId:uid,
+name:$("name").value.trim(),
+mobile:$("mobile").value,
+work:$("work").value.trim(),
+crop:$("crop").value.trim(),
+date:$("date").value,
+days:Number($("days").value),
+rate:Number($("rate").value),
+total,paid,due,
+createdAt:serverTimestamp()
+};
+if(!data.name||!data.work||!data.crop)return;
+$("save").disabled=true;
+try{
+await addDoc(collection(db,"farmerLabour"),data);
+$("form").reset();
+$("date").value=today;
+$("month").value=data.date.slice(0,7);
+calculate();
+$("status").textContent="मजुरीची नोंद सेव्ह झाली.";
+try{await load();}
+catch(e){$("status").textContent="नोंद सेव्ह झाली; यादी लोड झाली नाही.";}
+}catch(e){
+$("status").textContent="नोंद सेव्ह झाली नाही: "+e.message;
+}finally{
+$("save").disabled=!uid;
+}
+};
+</script>
+</body>
+</html>
