@@ -18,10 +18,11 @@ input,select,textarea{border:1px solid #aaa}
 button{background:#15803d;color:white;border:0;margin-top:16px;cursor:pointer}
 button:disabled{opacity:.6}
 .fee{background:#dcfce7;padding:14px;text-align:center;border-radius:10px}
-#message{margin-top:14px;text-align:center}
+#message{margin-top:14px;text-align:center;overflow-wrap:anywhere}
 </style>
 </head>
 <body>
+
 <header>
 <h1>👷 Digital Wani</h1>
 <p>आपला तालुका • आपली माणसं • आपला व्यवसाय</p>
@@ -37,7 +38,7 @@ button:disabled{opacity:.6}
 <input id="name" required>
 
 <label for="mobile">मोबाईल नंबर</label>
-<input id="mobile" type="tel" pattern="[0-9]{10}" maxlength="10" required>
+<input id="mobile" type="tel" inputmode="numeric" pattern="[0-9]{10}" maxlength="10" required>
 
 <label for="workType">कामाचा प्रकार</label>
 <select id="workType" required>
@@ -59,7 +60,7 @@ button:disabled{opacity:.6}
 <input id="experience" type="number" min="0" step="1" required>
 
 <label for="dailyWage">अपेक्षित रोजंदारी (₹)</label>
-<input id="dailyWage" type="number" min="0" required>
+<input id="dailyWage" type="number" min="0" step="1" required>
 
 <label for="village">गाव</label>
 <input id="village" required>
@@ -101,30 +102,57 @@ const btn=document.getElementById("submitBtn");
 const message=document.getElementById("message");
 const val=id=>document.getElementById(id).value.trim();
 
+let newUser=null;
+let saved=false;
+
 form.addEventListener("submit",async e=>{
 e.preventDefault();
-btn.disabled=true;
-message.textContent="नोंदणी सुरू आहे...";
 
-let user=null;
+if(!form.reportValidity())return;
+if(saved)return;
+
+const mobile=val("mobile");
+const experience=Number(val("experience"));
+const dailyWage=Number(val("dailyWage"));
+
+if(!/^[0-9]{10}$/.test(mobile)){
+message.textContent="कृपया 10 अंकी मोबाईल नंबर टाका.";
+return;
+}
+
+if(!Number.isFinite(experience)||experience<0||
+!Number.isInteger(experience)){
+message.textContent="योग्य अनुभव भरा.";
+return;
+}
+
+if(!Number.isFinite(dailyWage)||dailyWage<0){
+message.textContent="योग्य रोजंदारी भरा.";
+return;
+}
+
+btn.disabled=true;
+message.style.color="#15803d";
+message.textContent="नोंदणी सुरू आहे...";
 
 try{
 const result=await createUserWithEmailAndPassword(
 auth,val("email"),val("password")
 );
-user=result.user;
 
-await setDoc(doc(db,"workers",user.uid),{
+newUser=result.user;
+
+await setDoc(doc(db,"workers",newUser.uid),{
 name:val("name"),
-mobile:val("mobile"),
+mobile,
 workType:val("workType"),
-experience:Number(val("experience")),
-dailyWage:Number(val("dailyWage")),
+experience,
+dailyWage,
 village:val("village"),
 taluka:val("taluka"),
 district:val("district"),
 address:val("address"),
-email:user.email,
+email:newUser.email,
 role:"worker",
 approval:"pending",
 membership:"pending",
@@ -133,18 +161,28 @@ durationMonths:3,
 createdAt:serverTimestamp()
 });
 
-message.textContent="नोंदणी यशस्वी झाली. Admin मंजुरी बाकी आहे.";
+saved=true;
+
+message.style.color="green";
+message.textContent="मजूर नोंदणी यशस्वी झाली! Admin मंजुरी बाकी आहे.";
 
 form.querySelectorAll("input,select,textarea,button")
 .forEach(el=>el.disabled=true);
 
+try{
 await signOut(auth);
+}catch(error){
+console.error("Sign out error:",error);
+}
 
 }catch(error){
+console.error(error);
+message.style.color="red";
 message.textContent="नोंदणी पूर्ण झाली नाही: "+error.message;
 btn.disabled=false;
 }
 });
 </script>
+
 </body>
 </html>
