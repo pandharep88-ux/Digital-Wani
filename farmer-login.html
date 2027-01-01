@@ -1,0 +1,167 @@
+<!DOCTYPE html>
+<html lang="mr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#14532d">
+<title>शेतकरी लॉगिन | Digital Wani</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;font-family:Arial,sans-serif;background:linear-gradient(135deg,#dcfce7,#f0fdf4);min-height:100vh;display:flex;align-items:center;justify-content:center;padding:18px}
+.box{width:100%;max-width:420px;background:white;padding:25px;border-radius:18px;box-shadow:0 8px 30px #0002}
+h2{text-align:center;color:#166534;margin-top:0}
+p{text-align:center;color:#64748b}
+label{display:block;margin:14px 0 6px;font-weight:bold}
+input{width:100%;padding:13px;border:1px solid #cbd5e1;border-radius:9px;font-size:16px}
+button{width:100%;padding:13px;border:0;border-radius:9px;background:#15803d;color:white;font-size:16px;font-weight:bold;margin-top:18px;cursor:pointer}
+button:disabled{opacity:.6}
+.links{text-align:center;margin-top:18px;line-height:2}
+a{color:#15803d;text-decoration:none}
+#message{padding:10px;border-radius:8px;margin-top:12px;text-align:center;display:none;overflow-wrap:anywhere}
+.error{background:#fee2e2;color:#991b1b}
+.success{background:#dcfce7;color:#166534}
+</style>
+</head>
+<body>
+
+<div class="box">
+<h2>🌾 Digital Wani</h2>
+<p>शेतकरी लॉगिन</p>
+
+<form id="loginForm">
+<label for="email">ईमेल</label>
+<input id="email" type="email" required autocomplete="username" placeholder="तुमचा ईमेल टाका">
+
+<label for="password">पासवर्ड</label>
+<input id="password" type="password" required autocomplete="current-password" placeholder="पासवर्ड टाका">
+
+<button id="loginBtn" type="submit">लॉगिन करा</button>
+</form>
+
+<div id="message"></div>
+
+<div class="links">
+<a href="#" id="forgot">पासवर्ड विसरलात?</a><br>
+नवीन शेतकरी आहात?
+<a href="farmer-register.html">नोंदणी करा</a><br>
+<a href="index.html">मुख्य पानावर जा</a>
+</div>
+</div>
+
+<script type="module">
+import {auth,db} from "./firebase-config.js";
+import {
+signInWithEmailAndPassword,
+sendPasswordResetEmail,
+onAuthStateChanged,
+signOut
+} from "https://www.gstatic.com/firebasejs/11.6.0/firebase-auth.js";
+import {doc,getDoc} from "https://www.gstatic.com/firebasejs/11.6.0/firebase-firestore.js";
+
+const $=id=>document.getElementById(id);
+let busy=false;
+
+function message(text,type="error"){
+$("message").textContent=text;
+$("message").className=type;
+$("message").style.display="block";
+}
+
+function friendlyError(code){
+const errors={
+"auth/invalid-email":"ईमेल योग्य नाही.",
+"auth/user-not-found":"या ईमेलवर खाते सापडले नाही.",
+"auth/wrong-password":"पासवर्ड चुकीचा आहे.",
+"auth/invalid-credential":"ईमेल किंवा पासवर्ड चुकीचा आहे.",
+"auth/too-many-requests":"अनेक प्रयत्न झाले. थोड्या वेळाने पुन्हा प्रयत्न करा.",
+"auth/network-request-failed":"इंटरनेट कनेक्शन तपासा."
+};
+return errors[code]||"लॉगिन करता आले नाही. कृपया माहिती तपासा.";
+}
+
+onAuthStateChanged(auth,async user=>{
+if(!user)return;
+try{
+const snap=await getDoc(doc(db,"farmers",user.uid));
+if(!snap.exists()){
+await signOut(auth);
+return;
+}
+const p=snap.data();
+if(p.role!=="farmer"){
+await signOut(auth);
+return;
+}
+location.href="farmer-dashboard.html";
+}catch(e){
+message("खाते तपासता आले नाही. पुन्हा प्रयत्न करा.");
+}
+});
+
+$("loginForm").addEventListener("submit",async e=>{
+e.preventDefault();
+if(busy)return;
+busy=true;
+$("loginBtn").disabled=true;
+$("loginBtn").textContent="तपासत आहे...";
+
+try{
+const email=$("email").value.trim();
+const password=$("password").value;
+
+const result=await signInWithEmailAndPassword(auth,email,password);
+const snap=await getDoc(doc(db,"farmers",result.user.uid));
+
+if(!snap.exists()||snap.data().role!=="farmer"){
+await signOut(auth);
+throw new Error("FARMER_PROFILE_NOT_FOUND");
+}
+
+const p=snap.data();
+
+if(p.approval!=="approved"){
+await signOut(auth);
+throw new Error(p.approval==="rejected"?
+"तुमची नोंदणी नामंजूर झाली आहे. Admin शी संपर्क करा.":
+"तुमची नोंदणी Admin कडून मंजूर झालेली नाही.");
+}
+
+if(p.membership!=="active"){
+await signOut(auth);
+throw new Error("तुमचे सदस्यत्व सक्रिय नाही. कृपया Admin शी संपर्क करा.");
+}
+
+location.href="farmer-dashboard.html";
+
+}catch(e){
+if(e.message==="FARMER_PROFILE_NOT_FOUND"){
+message("शेतकरी खाते सापडले नाही. योग्य खाते वापरा.");
+}else if(e.message.startsWith("तुमची")||e.message.startsWith("तुमचे")){
+message(e.message);
+}else{
+message(friendlyError(e.code));
+}
+}finally{
+busy=false;
+$("loginBtn").disabled=false;
+$("loginBtn").textContent="लॉगिन करा";
+}
+});
+
+$("forgot").addEventListener("click",async e=>{
+e.preventDefault();
+const email=$("email").value.trim();
+if(!email){
+message("आधी ईमेल भरा आणि नंतर पासवर्ड Reset वर क्लिक करा.");
+return;
+}
+try{
+await sendPasswordResetEmail(auth,email);
+message("पासवर्ड Reset करण्याची लिंक ईमेलवर पाठवली आहे.","success");
+}catch(e){
+message(friendlyError(e.code));
+}
+});
+</script>
+</body>
+</html>
