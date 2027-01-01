@@ -3,7 +3,7 @@
 <html lang="mr">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Citizen Dashboard | Digital Wani</title>
 <style>
 *{box-sizing:border-box}
@@ -12,22 +12,22 @@ header{background:linear-gradient(135deg,#1e3a8a,#2563eb);color:white;padding:25
 main{max-width:900px;margin:auto;padding:16px}
 .card{background:white;padding:20px;border-radius:18px;box-shadow:0 4px 12px #0001;margin-bottom:16px}
 .grid{display:grid;grid-template-columns:repeat(2,1fr);gap:14px}
-a,button{font-family:inherit}
-.tile{display:block;background:white;color:#1e40af;text-decoration:none;padding:24px 12px;border-radius:16px;text-align:center;box-shadow:0 4px 12px #0001;font-size:17px;font-weight:bold}
+.tile{display:block;background:white;color:#1e40af;text-decoration:none;padding:24px 12px;border-radius:16px;text-align:center;box-shadow:0 4px 12px #0001;font-size:16px;font-weight:bold}
 .tile span{display:block;font-size:34px;margin-bottom:10px}
-button{border:0;border-radius:10px;padding:12px 20px;cursor:pointer;font-size:16px}
-.logout{background:#dc2626;color:white;width:100%;margin-top:20px}
+.logout{border:0;border-radius:10px;padding:14px;cursor:pointer;font-size:16px;background:#dc2626;color:white;width:100%;margin-top:20px}
 p{overflow-wrap:anywhere}
 @media(max-width:380px){.grid{grid-template-columns:1fr}}
 </style>
 </head>
 <body>
+
 <header>
 <h1>Digital Wani</h1>
 <div>आपला तालुका • आपली माणसं • आपला व्यवसाय</div>
 </header>
 
 <main>
+
 <div class="card">
 <h2>👤 नागरिक डॅशबोर्ड</h2>
 <p id="name">माहिती लोड होत आहे...</p>
@@ -36,7 +36,14 @@ p{overflow-wrap:anywhere}
 <p id="membership"></p>
 </div>
 
+<h3>नागरिक सुविधा</h3>
+
 <div class="grid">
+
+<a class="tile" href="citizen-profile.html">
+<span>👤</span>माझी माहिती
+</a>
+
 <a class="tile" href="citizen-complaint.html">
 <span>📝</span>नवीन तक्रार
 </a>
@@ -48,64 +55,74 @@ p{overflow-wrap:anywhere}
 <a class="tile" href="citizen-notifications.html">
 <span>🔔</span>नवीन सूचना
 </a>
+
+<a class="tile" href="citizen-profile.html">
+<span>💳</span>सदस्यत्व माहिती
+</a>
+
 </div>
 
 <button class="logout" id="logout">🚪 Logout</button>
+
 </main>
 
 <script type="module">
 import {auth,db} from "./firebase-config.js";
 
 import {
-  onAuthStateChanged,
-  signOut
+onAuthStateChanged,signOut
 } from "https://www.gstatic.com/firebasejs/11.6.0/firebase-auth.js";
 
 import {
-  doc,getDoc
+doc,getDoc
 } from "https://www.gstatic.com/firebasejs/11.6.0/firebase-firestore.js";
 
 const el=id=>document.getElementById(id);
 
 onAuthStateChanged(auth,async user=>{
-  if(!user){
-    location.replace("citizen-login.html");
-    return;
-  }
+if(!user){
+location.replace("citizen-login.html");
+return;
+}
 
-  try{
-    const snap=await getDoc(doc(db,"citizens",user.uid));
+try{
+const snap=await getDoc(doc(db,"citizens",user.uid));
 
-    if(!snap.exists()){
-      el("name").textContent="नागरिक नोंदणी आढळली नाही.";
-      return;
-    }
+if(!snap.exists()){
+el("name").textContent="नागरिक नोंदणी आढळली नाही.";
+return;
+}
 
-    const d=snap.data();
+const d=snap.data();
 
-    el("name").textContent="नाव: "+(d.name||"-");
-    el("mobile").textContent="मोबाईल: "+(d.mobile||"-");
-    el("village").textContent="गाव: "+(d.village||"-");
+el("name").textContent="नाव: "+(d.name||"-");
+el("mobile").textContent="मोबाईल: "+(d.mobile||"-");
+el("village").textContent="गाव: "+(d.village||"-");
 
-    const status={
-      basic:"Basic – मोफत",
-      active:"सक्रिय",
-      expired:"मुदत संपली"
-    };
+const status={
+basic:"Basic – मोफत",
+active:"Paid Membership – सक्रिय",
+expired:"Paid Membership – मुदत संपली"
+};
 
-    el("membership").textContent=
-      "सदस्यत्व: "+(status[d.membership]||"Basic – मोफत");
+el("membership").textContent=
+"सदस्यत्व: "+(status[d.membership]||"Basic – मोफत");
 
-  }catch(error){
-    el("name").textContent="माहिती लोड झाली नाही.";
-    console.error(error);
-  }
+}catch(error){
+console.error(error);
+el("name").textContent="माहिती लोड झाली नाही.";
+}
 });
 
-el("logout").onclick=async()=>{
-  await signOut(auth);
-  location.replace("citizen-login.html");
-};
+el("logout").addEventListener("click",async()=>{
+try{
+await signOut(auth);
+location.replace("citizen-login.html");
+}catch(error){
+alert("Logout झाले नाही. पुन्हा प्रयत्न करा.");
+}
+});
 </script>
+
 </body>
 </html>
