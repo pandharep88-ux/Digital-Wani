@@ -1,3 +1,4 @@
+
 <!DOCTYPE html>
 <html lang="mr">
 <head>
@@ -18,14 +19,16 @@ input,textarea{border:1px solid #aaa}
 button{background:#b45309;color:white;border:0;margin-top:16px;cursor:pointer}
 button:disabled{opacity:.6}
 .fee{background:#ffedd5;padding:14px;text-align:center;border-radius:10px}
-#message{margin-top:14px;text-align:center}
+#message{margin-top:14px;text-align:center;overflow-wrap:anywhere}
 </style>
 </head>
 <body>
+
 <header>
 <h1>🏪 Digital Wani</h1>
 <p>आपला तालुका • आपली माणसं • आपला व्यवसाय</p>
 </header>
+
 <main>
 <form id="shopForm">
 <h2>दुकानदार नोंदणी</h2>
@@ -38,7 +41,7 @@ button:disabled{opacity:.6}
 <input id="shopName" required>
 
 <label for="mobile">मोबाईल नंबर</label>
-<input id="mobile" type="tel" pattern="[0-9]{10}" maxlength="10" required>
+<input id="mobile" type="tel" inputmode="numeric" pattern="[0-9]{10}" maxlength="10" required>
 
 <label for="businessType">व्यवसाय प्रकार</label>
 <input id="businessType" placeholder="किराणा, मेडिकल, हार्डवेअर..." required>
@@ -67,60 +70,83 @@ button:disabled{opacity:.6}
 </main>
 
 <script type="module">
-import {auth, db} from "./firebase-config.js";
+import {auth,db} from "./firebase-config.js";
+
 import {
-  createUserWithEmailAndPassword, signOut
+createUserWithEmailAndPassword,
+signOut
 } from "https://www.gstatic.com/firebasejs/11.6.0/firebase-auth.js";
+
 import {
-  doc, setDoc, serverTimestamp
+doc,setDoc,serverTimestamp
 } from "https://www.gstatic.com/firebasejs/11.6.0/firebase-firestore.js";
 
-const form = document.getElementById("shopForm");
-const btn = document.getElementById("submitBtn");
-const message = document.getElementById("message");
-const val = id => document.getElementById(id).value.trim();
-let newUser = null;
+const form=document.getElementById("shopForm");
+const btn=document.getElementById("submitBtn");
+const message=document.getElementById("message");
+const val=id=>document.getElementById(id).value.trim();
 
-form.addEventListener("submit", async e => {
-  e.preventDefault();
-  btn.disabled = true;
-  message.textContent = "नोंदणी सुरू आहे...";
+let newUser=null;
+let saved=false;
 
-  try {
-    if (!newUser) {
-      const result = await createUserWithEmailAndPassword(
-        auth, val("email"), val("password")
-      );
-      newUser = result.user;
-    }
+form.addEventListener("submit",async e=>{
+e.preventDefault();
 
-    await setDoc(doc(db, "shopkeepers", newUser.uid), {
-      name: val("name"),
-      shopName: val("shopName"),
-      mobile: val("mobile"),
-      businessType: val("businessType"),
-      village: val("village"),
-      taluka: val("taluka"),
-      district: val("district"),
-      address: val("address"),
-      email: newUser.email,
-      role: "shopkeeper",
-      approval: "pending",
-      membership: "pending",
-      plannedFee: 149,
-      durationMonths: 1,
-      createdAt: serverTimestamp()
-    });
+if(!form.reportValidity())return;
+if(saved)return;
 
-    message.textContent = "नोंदणी झाली. Admin मंजुरी बाकी आहे.";
-    form.querySelectorAll("input,textarea,button")
-      .forEach(el => el.disabled = true);
-    await signOut(auth);
-  } catch(error) {
-    message.textContent = "नोंदणी पूर्ण झाली नाही: " + error.message;
-    btn.disabled = false;
-  }
+btn.disabled=true;
+message.style.color="#b45309";
+message.textContent="नोंदणी सुरू आहे...";
+
+try{
+if(!newUser){
+const result=await createUserWithEmailAndPassword(
+auth,val("email"),val("password")
+);
+newUser=result.user;
+}
+
+await setDoc(doc(db,"shopkeepers",newUser.uid),{
+name:val("name"),
+shopName:val("shopName"),
+mobile:val("mobile"),
+businessType:val("businessType"),
+village:val("village"),
+taluka:val("taluka"),
+district:val("district"),
+address:val("address"),
+email:newUser.email,
+role:"shopkeeper",
+approval:"pending",
+membership:"pending",
+plannedFee:149,
+durationMonths:1,
+createdAt:serverTimestamp()
+});
+
+saved=true;
+
+message.style.color="green";
+message.textContent="दुकानदार नोंदणी यशस्वी झाली! Admin मंजुरी बाकी आहे.";
+
+form.querySelectorAll("input,textarea,button")
+.forEach(el=>el.disabled=true);
+
+try{
+await signOut(auth);
+}catch(signOutError){
+console.error("Sign out error:",signOutError);
+}
+
+}catch(error){
+console.error(error);
+message.style.color="red";
+message.textContent="नोंदणी पूर्ण झाली नाही: "+error.message;
+btn.disabled=false;
+}
 });
 </script>
+
 </body>
 </html>
