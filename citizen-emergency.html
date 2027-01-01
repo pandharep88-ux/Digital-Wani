@@ -1,0 +1,153 @@
+
+<!DOCTYPE html>
+<html lang="mr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>आपत्कालीन संपर्क | Digital Wani</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;font-family:Arial,sans-serif;background:#eef4f8;color:#17324a;padding:15px}
+header{background:linear-gradient(135deg,#991b1b,#dc2626);color:white;padding:22px;text-align:center;border-radius:14px}
+main{max-width:750px;margin:18px auto}
+.box{background:white;padding:18px;border-radius:14px;box-shadow:0 3px 12px #0002;margin-bottom:15px}
+input,select{width:100%;padding:13px;margin:7px 0;border:1px solid #ccd5df;border-radius:8px}
+.card{padding:15px;background:#f1f5f9;border-radius:10px;margin:12px 0}
+.card h3{margin-top:0;color:#075985}
+.call{display:inline-block;background:#15803d;color:white;padding:11px 18px;border-radius:8px;text-decoration:none;font-weight:bold}
+.back{display:block;text-align:center;padding:13px;background:#075985;color:white;text-decoration:none;border-radius:8px}
+#message{overflow-wrap:anywhere}
+</style>
+</head>
+<body>
+
+<header>
+<h2>🚨 आपत्कालीन संपर्क</h2>
+<p>Digital Wani | आपल्या गावातील महत्त्वाचे संपर्क</p>
+</header>
+
+<main>
+<div class="box">
+<h3>🔎 गावानुसार संपर्क शोधा</h3>
+<input id="search" placeholder="गावाचे नाव लिहा...">
+
+<select id="type">
+<option value="">सर्व संपर्क प्रकार</option>
+<option value="पोलीस">पोलीस</option>
+<option value="रुग्णवाहिका">रुग्णवाहिका</option>
+<option value="दवाखाना">दवाखाना</option>
+<option value="अग्निशमन">अग्निशमन</option>
+<option value="रक्तपेढी">रक्तपेढी</option>
+<option value="इतर">इतर</option>
+</select>
+</div>
+
+<div class="box">
+<h3>📞 संपर्क यादी</h3>
+<p id="message">संपर्क लोड होत आहेत...</p>
+<div id="list"></div>
+</div>
+
+<a class="back" href="citizen-dashboard.html">← Dashboard वर परत जा</a>
+</main>
+
+<script type="module">
+import {auth,db} from "./firebase-config.js";
+
+import {
+onAuthStateChanged
+} from "https://www.gstatic.com/firebasejs/11.6.0/firebase-auth.js";
+
+import {
+collection,getDocs,query,where
+} from "https://www.gstatic.com/firebasejs/11.6.0/firebase-firestore.js";
+
+const el=id=>document.getElementById(id);
+let contacts=[];
+
+onAuthStateChanged(auth,async user=>{
+if(!user){
+location.replace("citizen-login.html");
+return;
+}
+
+try{
+const citizenSnap=await (await import(
+"https://www.gstatic.com/firebasejs/11.6.0/firebase-firestore.js"
+)).getDoc(
+(await import("https://www.gstatic.com/firebasejs/11.6.0/firebase-firestore.js"))
+.doc(db,"citizens",user.uid)
+);
+
+if(!citizenSnap.exists()){
+el("message").textContent="नागरिक नोंदणी आढळली नाही.";
+return;
+}
+
+const q=query(
+collection(db,"emergencyContacts"),
+where("active","==",true)
+);
+
+const snap=await getDocs(q);
+contacts=snap.docs.map(d=>d.data());
+
+el("message").textContent=
+contacts.length ? "एकूण संपर्क: "+contacts.length : "सध्या सक्रिय संपर्क उपलब्ध नाहीत.";
+
+render();
+
+}catch(error){
+console.error(error);
+el("message").textContent="संपर्क लोड झाले नाहीत. कृपया नंतर प्रयत्न करा.";
+}
+});
+
+function render(){
+const search=el("search").value.trim().toLowerCase();
+const type=el("type").value;
+
+const filtered=contacts.filter(c=>
+(c.village||"").toLowerCase().includes(search)
+&&(!type||c.type===type)
+);
+
+el("list").innerHTML="";
+
+if(!filtered.length){
+el("list").textContent="या शोधासाठी संपर्क उपलब्ध नाही.";
+return;
+}
+
+filtered.forEach(c=>{
+const card=document.createElement("div");
+card.className="card";
+
+const heading=document.createElement("h3");
+heading.textContent="📍 "+c.village+" - "+c.type;
+
+const person=document.createElement("p");
+person.textContent="संपर्क व्यक्ती: "+c.person;
+
+const phone=document.createElement("p");
+phone.textContent="मोबाईल: "+c.mobile;
+
+const details=document.createElement("p");
+details.textContent="माहिती: "+(c.details||"-");
+
+const call=document.createElement("a");
+call.className="call";
+call.href="tel:"+c.mobile;
+call.textContent="📞 कॉल करा";
+
+card.append(heading,person,phone,details,call);
+el("list").appendChild(card);
+});
+}
+
+el("search").addEventListener("input",render);
+el("type").addEventListener("change",render);
+</script>
+
+</body>
+</html>
