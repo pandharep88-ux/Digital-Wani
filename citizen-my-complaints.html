@@ -1,0 +1,193 @@
+
+<!DOCTYPE html>
+<html lang="mr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Digital Wani - माझ्या तक्रारी</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;padding:18px;background:#f1f5f9;font-family:Arial,sans-serif;color:#172033}
+.container{max-width:850px;margin:auto}
+.header{background:linear-gradient(135deg,#123c70,#087e8b);color:white;padding:22px;border-radius:15px;margin-bottom:18px}
+.card{background:white;padding:18px;border-radius:13px;margin-bottom:14px;box-shadow:0 3px 12px #0001}
+button{border:0;border-radius:8px;padding:11px 15px;font-weight:bold;cursor:pointer}
+.back{background:#e2e8f0;color:#172033}
+.refresh{background:#087e8b;color:white}
+.top{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap}
+.status{display:inline-block;padding:6px 10px;border-radius:20px;font-size:13px;font-weight:bold}
+.pending{background:#fff1c2;color:#875b00}
+.progress{background:#dbeafe;color:#1d4ed8}
+.solved{background:#dcfce7;color:#166534}
+.label{color:#64748b;font-size:13px}
+.value{font-weight:bold;margin:5px 0 12px;white-space:pre-wrap;overflow-wrap:anywhere}
+.reply{background:#ecfdf5;border-left:4px solid #0b9b64;padding:12px;border-radius:7px;white-space:pre-wrap;overflow-wrap:anywhere}
+.empty{text-align:center;color:#64748b;padding:35px}
+.error{background:#fee2e2;color:#991b1b;padding:12px;border-radius:8px}
+</style>
+</head>
+<body>
+<div class="container">
+
+<div class="header">
+<h2>📋 Digital Wani</h2>
+<h3>माझ्या तक्रारी</h3>
+<p>आपल्या तक्रारींची स्थिती आणि Admin चे उत्तर पाहा.</p>
+</div>
+
+<div class="top">
+<button class="back" onclick="location.href='citizen-dashboard.html'">← मागे जा</button>
+<button class="refresh" id="refreshBtn" onclick="loadComplaints()">↻ Refresh</button>
+</div>
+
+<div id="complaintList" style="margin-top:16px">
+<div class="card empty">तक्रारी लोड होत आहेत...</div>
+</div>
+
+</div>
+
+<script type="module">
+import { auth, db } from "./firebase-config.js";
+
+import {
+  onAuthStateChanged
+} from "https://www.gstatic.com/firebasejs/11.6.0/firebase-auth.js";
+
+import {
+  collection, query, where, getDocs
+} from "https://www.gstatic.com/firebasejs/11.6.0/firebase-firestore.js";
+
+const list = document.getElementById("complaintList");
+const refreshBtn = document.getElementById("refreshBtn");
+
+let currentUser = null;
+let loading = false;
+
+function escapeHTML(value) {
+  return String(value ?? "").replace(/[&<>"']/g, char => ({
+    "&": "&amp;",
+    "<": "&lt;",
+    ">": "&gt;",
+    '"': "&quot;",
+    "'": "&#39;"
+  })[char]);
+}
+
+function statusInfo(status) {
+  if (status === "solved") {
+    return ["निकाली काढली", "solved"];
+  }
+
+  if (status === "in_progress" || status === "in-progress") {
+    return ["काम सुरू आहे", "progress"];
+  }
+
+  return ["प्रलंबित", "pending"];
+}
+
+function formatDate(value) {
+  if (!value) return "उपलब्ध नाही";
+
+  try {
+    const date = value.toDate ? value.toDate() : new Date(value);
+
+    if (isNaN(date.getTime())) return "उपलब्ध नाही";
+
+    return date.toLocaleDateString("mr-IN");
+  } catch {
+    return "उपलब्ध नाही";
+  }
+}
+
+onAuthStateChanged(auth, async user => {
+  if (!user) {
+    location.replace("citizen-login.html");
+    return;
+  }
+
+  currentUser = user;
+  await loadComplaints();
+});
+
+window.loadComplaints = async function () {
+  if (!currentUser || loading) return;
+
+  loading = true;
+  refreshBtn.disabled = true;
+  list.innerHTML = '<div class="card empty">तक्रारी लोड होत आहेत...</div>';
+
+  try {
+    const q = query(
+      collection(db, "complaints"),
+      where("userId", "==", currentUser.uid)
+    );
+
+    const snapshot = await getDocs(q);
+
+    if (snapshot.empty) {
+      list.innerHTML = '<div class="card empty">📭 आपण अजून कोणतीही तक्रार नोंदवलेली नाही.</div>';
+      return;
+    }
+
+    const complaints = snapshot.docs.map(doc => ({
+      id: doc.id,
+      ...doc.data()
+    }));
+
+    complaints.sort((a, b) => {
+      const dateA = a.createdAt?.toMillis?.() || 0;
+      const dateB = b.createdAt?.toMillis?.() || 0;
+      return dateB - dateA;
+    });
+
+    list.innerHTML = "";
+
+    complaints.forEach(item => {
+      const [statusText, statusClass] = statusInfo(item.status);
+
+      const card = document.createElement("div");
+      card.className = "card";
+
+      card.innerHTML = `
+        <div class="top">
+          <strong>तक्रार क्रमांक: ${escapeHTML(item.complaintNo || item.id)}</strong>
+          <span class="status ${statusClass}">${statusText}</span>
+        </div>
+
+        <p class="label">तक्रारीचा प्रकार</p>
+        <div class="value">${escapeHTML(item.category)}</div>
+
+        <p class="label">गाव</p>
+        <div class="value">${escapeHTML(item.village)}</div>
+
+        <p class="label">तक्रारीचा तपशील</p>
+        <div class="value">${escapeHTML(item.description)}</div>
+
+        <p class="label">तक्रार दिनांक</p>
+        <div class="value">${escapeHTML(formatDate(item.createdAt))}</div>
+
+        <p class="label">Admin चे उत्तर</p>
+        <div class="reply">${
+          item.adminReply
+            ? escapeHTML(item.adminReply)
+            : "अद्याप Admin कडून उत्तर आलेले नाही."
+        }</div>
+      `;
+
+      list.appendChild(card);
+    });
+
+  } catch (error) {
+    list.innerHTML = "";
+    const box = document.createElement("div");
+    box.className = "error";
+    box.textContent = "तक्रारी मिळाल्या नाहीत. " + error.message;
+    list.appendChild(box);
+  } finally {
+    loading = false;
+    refreshBtn.disabled = false;
+  }
+};
+</script>
+</body>
+</html>
