@@ -24,7 +24,7 @@ th,td{padding:11px;border-bottom:1px solid #e2e8f0;text-align:left;font-size:14p
 th{background:#edf4fb}
 .table-wrap{overflow-x:auto}
 .status{font-weight:bold}
-#message{font-weight:bold;margin:12px 0}
+#message{font-weight:bold;margin:12px 0;overflow-wrap:anywhere}
 .modal{display:none;background:#f1f5f9;padding:15px;border-radius:10px;margin-top:15px}
 @media(max-width:600px){body{padding:8px}.panel{padding:12px}}
 </style>
@@ -98,18 +98,23 @@ th{background:#edf4fb}
 <div class="panel modal" id="activationPanel">
 <h3>सदस्यता सक्रिय करा</h3>
 <p id="selectedName"></p>
+
 <label>पेमेंट रक्कम (₹)</label>
 <input id="paidAmount" type="number" min="1">
+
 <label>पेमेंट पद्धत</label>
 <select id="paidMethod">
 <option value="Cash">Cash</option>
 <option value="UPI">UPI</option>
 <option value="Bank">Bank</option>
 </select>
+
 <label>पेमेंट तारीख</label>
 <input id="paidDate" type="date">
+
 <p id="durationInfo"></p>
-<button class="green" onclick="activateMember()">पेमेंट नोंदवा व सदस्यता सक्रिय करा</button>
+
+<button class="green" id="activateBtn" onclick="activateMember()">पेमेंट नोंदवा व सदस्यता सक्रिय करा</button>
 <button class="grey" onclick="closePanel()">रद्द करा</button>
 </div>
 
@@ -119,9 +124,11 @@ th{background:#edf4fb}
 
 <script type="module">
 import {auth,db} from "./firebase-config.js";
+
 import {
  onAuthStateChanged,signOut
 } from "https://www.gstatic.com/firebasejs/11.6.0/firebase-auth.js";
+
 import {
  doc,getDoc,collection,getDocs,updateDoc,serverTimestamp,setDoc
 } from "https://www.gstatic.com/firebasejs/11.6.0/firebase-firestore.js";
@@ -137,6 +144,7 @@ const collections=[
 let members=[];
 let selected=null;
 let admin=null;
+let processing=false;
 
 const $=id=>document.getElementById(id);
 const today=()=>new Date().toLocaleDateString("en-CA");
@@ -155,18 +163,23 @@ onAuthStateChanged(auth,async user=>{
   location.href="admin-login.html";
   return;
  }
+
  try{
   const a=await getDoc(doc(db,"admins",user.uid));
+
   if(!a.exists()||a.data().active!==true){
    await signOut(auth);
    location.href="admin-login.html";
    return;
   }
+
   admin=user;
   $("loading").style.display="none";
   $("main").style.display="block";
   $("paidDate").value=today();
+
   await loadMembers();
+
  }catch(e){
   $("loading").textContent="Admin तपासणी अयशस्वी: "+e.message;
  }
@@ -175,9 +188,11 @@ onAuthStateChanged(auth,async user=>{
 window.loadMembers=async function(){
  msg("सभासद माहिती लोड होत आहे...");
  members=[];
+
  try{
   for(const c of collections){
    const snap=await getDocs(collection(db,c.collection));
+
    snap.forEach(d=>{
     members.push({
      id:d.id,
@@ -190,9 +205,11 @@ window.loadMembers=async function(){
     });
    });
   }
+
   updateStats();
   renderMembers();
   msg("सभासद माहिती अपडेट झाली.","green");
+
  }catch(e){
   msg("माहिती लोड झाली नाही: "+e.message,"red");
  }
@@ -200,12 +217,15 @@ window.loadMembers=async function(){
 
 function getStatus(m){
  if(m.membership==="basic")return "basic";
+
  if(m.membershipStart && m.membershipEnd){
   const end=m.membershipEnd.toDate
    ?m.membershipEnd.toDate()
    :new Date(m.membershipEnd);
+
   if(end<new Date(new Date().toDateString()))return "expired";
  }
+
  return m.membership||"pending";
 }
 
@@ -221,10 +241,13 @@ window.renderMembers=function(){
  const type=$("typeFilter").value;
  const status=$("statusFilter").value;
  const tbody=$("rows");
+
  tbody.replaceChildren();
 
  const filtered=members.filter(m=>{
-  const text=[m.name,m.mobile,m.village,m.email].map(escapeText).join(" ").toLowerCase();
+  const text=[m.name,m.mobile,m.village,m.email]
+   .map(escapeText).join(" ").toLowerCase();
+
   return text.includes(search)
    &&(!type||m.type===type)
    &&(!status||getStatus(m)===status);
@@ -242,6 +265,7 @@ window.renderMembers=function(){
 
  filtered.forEach(m=>{
   const tr=document.createElement("tr");
+
   const values=[
    m.name,
    m.typeName,
@@ -260,15 +284,18 @@ window.renderMembers=function(){
   });
 
   const action=document.createElement("td");
-  if(m.type==="citizen"){
-   action.textContent="नागरिक Basic";
+  const currentStatus=getStatus(m);
+
+  if(currentStatus==="active"){
+   action.textContent="आधीच Active";
   }else{
    const btn=document.createElement("button");
    btn.className="green";
-   btn.textContent="सक्रिय करा";
+   btn.textContent=currentStatus==="expired"?"Renew करा":"सक्रिय करा";
    btn.onclick=()=>selectMember(m);
    action.appendChild(btn);
   }
+
   tr.appendChild(action);
   tbody.appendChild(tr);
  });
@@ -276,16 +303,27 @@ window.renderMembers=function(){
 
 function formatDate(value){
  if(!value)return "-";
+
  const d=value.toDate?value.toDate():new Date(value);
+
  return isNaN(d.getTime())?"-":d.toLocaleDateString("en-IN");
 }
 
 window.selectMember=function(m){
+ if(getStatus(m)==="active"){
+  msg("ही सदस्यता आधीच Active आहे.","red");
+  return;
+ }
+
  selected=m;
+
  $("activationPanel").style.display="block";
  $("selectedName").textContent=m.name+" | "+m.typeName+" | "+m.mobile;
  $("paidAmount").value=m.fee;
- $("durationInfo").textContent="सदस्यता कालावधी: "+m.months+" महिने";
+ $("durationInfo").textContent=
+  "सदस्यता कालावधी: "+m.months+" महिने ("+
+  (m.type==="citizen"?"1 वर्ष":"")+")";
+
  $("activationPanel").scrollIntoView({behavior:"smooth"});
 };
 
@@ -297,15 +335,28 @@ window.closePanel=function(){
 function addMonths(date,months){
  const result=new Date(date);
  const day=result.getDate();
+
  result.setDate(1);
  result.setMonth(result.getMonth()+months);
- const last=new Date(result.getFullYear(),result.getMonth()+1,0).getDate();
+
+ const last=new Date(
+  result.getFullYear(),
+  result.getMonth()+1,
+  0
+ ).getDate();
+
  result.setDate(Math.min(day,last));
+
  return result;
 }
 
 window.activateMember=async function(){
- if(!selected||!admin)return;
+ if(!selected||!admin||processing)return;
+
+ if(getStatus(selected)==="active"){
+  msg("ही सदस्यता आधीच Active आहे.","red");
+  return;
+ }
 
  const amount=Number($("paidAmount").value);
  const method=$("paidMethod").value;
@@ -321,9 +372,15 @@ window.activateMember=async function(){
   return;
  }
 
- if(!confirm("प्रत्यक्ष ₹"+amount+" मिळाले आहेत आणि सदस्यता सक्रिय करायची आहे का?")){
+ if(!confirm(
+  "प्रत्यक्ष ₹"+amount+" मिळाले आहेत आणि "+
+  selected.typeName+" सदस्यता सक्रिय करायची आहे का?"
+  )){
   return;
  }
+
+ processing=true;
+ $("activateBtn").disabled=true;
 
  try{
   const start=new Date(date+"T12:00:00");
@@ -332,7 +389,8 @@ window.activateMember=async function(){
   const memberRef=doc(db,selected.collectionName,selected.id);
   const paymentRef=doc(collection(db,"payments"));
 
-  const receiptNo="DW-"+date.replaceAll("-","")+"-"+paymentRef.id.substring(0,8).toUpperCase();
+  const receiptNo="DW-"+date.replaceAll("-","")+"-"+
+   paymentRef.id.substring(0,8).toUpperCase();
 
   // प्रथम पेमेंट नोंद
   await setDoc(paymentRef,{
@@ -354,14 +412,26 @@ window.activateMember=async function(){
    membershipEnd:end
   });
 
-  alert("सदस्यता सक्रिय झाली!\nपावती क्रमांक: "+receiptNo+"\nसमाप्ती तारीख: "+end.toLocaleDateString("en-IN"));
+  alert(
+   "सदस्यता सक्रिय झाली!\n"+
+   "पावती क्रमांक: "+receiptNo+
+   "\nसमाप्ती तारीख: "+end.toLocaleDateString("en-IN")
+  );
 
   closePanel();
   await loadMembers();
 
  }catch(e){
   console.error(e);
-  msg("प्रक्रिया पूर्ण झाली नाही: "+e.message,"red");
+  msg(
+   "प्रक्रिया पूर्ण झाली नाही: "+e.message+
+   " पेमेंट नोंदले गेले आहे का ते तपासा; पुन्हा पेमेंट नोंदवू नका.",
+   "red"
+  );
+
+ }finally{
+  processing=false;
+  $("activateBtn").disabled=false;
  }
 };
 
