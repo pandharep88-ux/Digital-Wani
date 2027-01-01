@@ -1,0 +1,146 @@
+<!DOCTYPE html>
+<html lang="mr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>शेतकरी बिल इतिहास | Digital Wani</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;font-family:Arial,sans-serif;background:#f0fdf4;color:#173b25}
+header{background:linear-gradient(135deg,#14532d,#16a34a);color:white;padding:22px;text-align:center}
+main{max-width:950px;margin:auto;padding:15px}
+.card{background:white;padding:16px;border-radius:14px;margin:12px 0;box-shadow:0 3px 12px #0001}
+input,button{font:inherit;padding:11px;border-radius:8px;border:1px solid #cbd5e1}
+input{width:100%;margin:5px 0}
+button{background:#15803d;color:white;border:0;cursor:pointer;margin:4px}
+.back{background:#475569}
+.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.stat{background:#dcfce7;padding:12px;border-radius:10px;text-align:center}
+strong{display:block;font-size:20px;margin-top:5px}
+.due{color:#b91c1c}
+small{color:#475569}
+@media(max-width:500px){.stats{grid-template-columns:1fr}}
+@media print{
+body *{visibility:hidden}
+#printArea,#printArea *{visibility:visible}
+#printArea{position:absolute;top:0;left:0;width:100%;background:white;color:black;padding:20px}
+}
+</style>
+</head>
+<body>
+<header>
+<h2>🌾 शेतकरी बिल इतिहास</h2>
+<div>Digital Wani</div>
+</header>
+<main>
+<button class="back" onclick="location.href='farmer-dashboard.html'">← मागे</button>
+<div class="card">
+<input id="search" placeholder="नाव, मोबाइल, पीक किंवा बिल क्रमांक">
+<input type="date" id="dateFilter">
+<button id="clear">फिल्टर काढा</button>
+</div>
+<div class="stats">
+<div class="stat">एकूण बिले<strong id="count">0</strong></div>
+<div class="stat">एकूण रक्कम<strong id="total">₹0</strong></div>
+<div class="stat">बाकी उधारी<strong class="due" id="balance">₹0</strong></div>
+</div>
+<p id="status">बिले लोड होत आहेत...</p>
+<div id="list"></div>
+</main>
+<div id="printArea"></div>
+<script type="module">
+import {auth,db} from "./firebase-config.js";
+import {onAuthStateChanged} from "https://www.gstatic.com/firebasejs/11.6.0/firebase-auth.js";
+import {doc,getDoc,collection,query,where,getDocs} from "https://www.gstatic.com/firebasejs/11.6.0/firebase-firestore.js";
+
+const $=id=>document.getElementById(id);
+const money=n=>"₹"+Number(n||0).toLocaleString("en-IN");
+let bills=[];
+
+function billNo(b){
+return b.billNo||"FW-"+b.id.slice(-8).toUpperCase();
+}
+function details(b){
+return [
+"बिल: "+billNo(b),
+"तारीख: "+(b.date||""),
+"खरेदीदार: "+(b.buyerName||""),
+"मोबाइल: "+(b.buyerMobile||""),
+"पीक: "+(b.crop||""),
+"वजन: "+b.quantity+" "+b.unit,
+"दर: "+money(b.rate),
+"मालाची किंमत: "+money(b.productTotal),
+"वाहतूक: "+money(b.transport),
+"हमाली: "+money(b.hamali),
+"इतर खर्च: "+money(b.otherCharge),
+"एकूण: "+money(b.total),
+"जमा: "+money(b.received),
+"बाकी: "+money(b.balance),
+"पेमेंट: "+(b.paymentMethod||"")
+].join("\n");
+}
+function el(tag,text){
+const e=document.createElement(tag);
+e.textContent=text;
+return e;
+}
+function render(){
+const s=$("search").value.trim().toLowerCase();
+const d=$("dateFilter").value;
+const rows=bills.filter(b=>
+[b.buyerName,b.buyerMobile,b.crop,billNo(b)].join(" ").toLowerCase().includes(s)
+&&(!d||b.date===d));
+$("list").replaceChildren();
+$("count").textContent=rows.length;
+$("total").textContent=money(rows.reduce((a,b)=>a+Number(b.total||0),0));
+$("balance").textContent=money(rows.reduce((a,b)=>a+Number(b.balance||0),0));
+$("status").textContent=rows.length?"":"बिल उपलब्ध नाही.";
+for(const b of rows){
+const card=el("div","");
+card.className="card";
+card.append(el("h3",billNo(b)));
+const pre=el("div",details(b));
+pre.style.whiteSpace="pre-line";
+card.append(pre);
+const print=el("button","🖨️ प्रिंट");
+print.onclick=()=>{
+$("printArea").replaceChildren(el("h2","Digital Wani | शेतमाल बिल"));
+const p=el("div",details(b));
+p.style.whiteSpace="pre-line";
+$("printArea").append(p);
+window.print();
+};
+const wa=el("button","WhatsApp");
+wa.onclick=()=>{
+window.open("https://wa.me/?text="+encodeURIComponent(details(b)),"_blank","noopener");
+};
+card.append(print,wa);
+$("list").append(card);
+}
+}
+$("search").oninput=render;
+$("dateFilter").onchange=render;
+$("clear").onclick=()=>{
+$("search").value="";
+$("dateFilter").value="";
+render();
+};
+onAuthStateChanged(auth,async user=>{
+try{
+if(!user){$("status").textContent="कृपया शेतकरी लॉगिन करा.";return;}
+const p=await getDoc(doc(db,"farmers",user.uid));
+if(!p.exists()||p.data().approval!=="approved"||p.data().membership!=="active"){
+$("status").textContent="शेतकरी सदस्यत्व सक्रिय असणे आवश्यक आहे.";
+return;
+}
+const snap=await getDocs(query(collection(db,"farmerBills"),where("farmerId","==",user.uid)));
+bills=snap.docs.map(d=>({...d.data(),id:d.id}));
+bills.sort((a,b)=>(b.createdAt?.seconds||0)-(a.createdAt?.seconds||0));
+render();
+}catch(e){
+$("status").textContent="बिले लोड झाली नाहीत: "+e.message;
+}
+});
+</script>
+</body>
+</html>
