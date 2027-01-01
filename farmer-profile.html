@@ -1,0 +1,104 @@
+<!DOCTYPE html>
+<html lang="mr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>शेतकरी प्रोफाइल | Digital Wani</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;font-family:Arial,sans-serif;background:#f0fdf4;color:#173b25}
+header{background:linear-gradient(135deg,#14532d,#16a34a);color:white;text-align:center;padding:24px}
+main{max-width:650px;margin:auto;padding:16px}
+.card{background:white;padding:20px;border-radius:16px;margin:12px 0;box-shadow:0 4px 12px #0001}
+button{font:inherit;background:#475569;color:white;border:0;padding:12px 18px;border-radius:10px;cursor:pointer}
+.item{padding:12px 0;border-bottom:1px solid #ddd}
+.item b{display:block;color:#475569;margin-bottom:5px}
+#status{color:#92400e}
+</style>
+</head>
+<body>
+<header>
+<h2>🌾 माझे शेतकरी प्रोफाइल</h2>
+Digital Wani
+</header>
+<main>
+<button onclick="location.href='farmer-dashboard.html'">← मागे</button>
+
+<p id="status">माहिती लोड होत आहे...</p>
+
+<div class="card" id="profile" hidden>
+<h3>नोंदणी माहिती</h3>
+<div id="info"></div>
+</div>
+</main>
+
+<script type="module">
+import {auth,db} from "./firebase-config.js";
+import {onAuthStateChanged} from "https://www.gstatic.com/firebasejs/11.6.0/firebase-auth.js";
+import {doc,getDoc} from "https://www.gstatic.com/firebasejs/11.6.0/firebase-firestore.js";
+
+const $=id=>document.getElementById(id);
+
+function dateText(value){
+if(!value)return "—";
+const d=value.toDate?value.toDate():new Date(value);
+return isNaN(d.getTime())?"—":d.toLocaleDateString("mr-IN");
+}
+
+function item(label,value){
+const row=document.createElement("div");
+row.className="item";
+const title=document.createElement("b");
+title.textContent=label;
+row.append(title,document.createTextNode(String(value||"—")));
+$("info").append(row);
+}
+
+onAuthStateChanged(auth,async user=>{
+$("profile").hidden=true;
+$("info").replaceChildren();
+try{
+if(!user){
+$("status").textContent="शेतकरी लॉगिन आवश्यक आहे.";
+return;
+}
+const snap=await getDoc(doc(db,"farmers",user.uid));
+if(!snap.exists()){
+$("status").textContent="नोंदणी माहिती उपलब्ध नाही.";
+return;
+}
+const p=snap.data();
+
+const approval={
+pending:"मंजुरी प्रलंबित",
+approved:"मंजूर",
+rejected:"नामंजूर"
+};
+const membership={
+pending:"प्रलंबित",
+active:"सक्रिय",
+expired:"मुदत संपली"
+};
+
+item("शेतकऱ्याचे नाव",p.name);
+item("मोबाइल नंबर",p.mobile);
+item("ईमेल",p.email||user.email);
+item("गाव",p.village);
+item("तालुका",p.taluka);
+item("जिल्हा",p.district);
+item("पत्ता",p.address);
+item("शेती क्षेत्र",p.area);
+item("नोंदणी मंजुरी",approval[p.approval]||p.approval);
+item("सदस्यत्व स्थिती",membership[p.membership]||p.membership);
+item("सदस्यत्व सुरू तारीख",dateText(p.membershipStart));
+item("सदस्यत्व अंतिम तारीख",dateText(p.membershipEnd));
+
+$("profile").hidden=false;
+$("status").textContent="";
+}catch(e){
+$("status").textContent="माहिती लोड झाली नाही: "+e.message;
+}
+});
+</script>
+</body>
+</html>
