@@ -1,0 +1,322 @@
+
+<!DOCTYPE html>
+<html lang="mr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Digital Wani - Activity Log</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;font-family:Arial,sans-serif;background:#f1f5f9;color:#172033}
+header{background:linear-gradient(135deg,#123b72,#087e8b);color:white;padding:22px 16px}
+header h2{margin:0 0 6px}
+.container{max-width:1100px;margin:22px auto;padding:0 14px}
+.card{background:white;padding:18px;border-radius:13px;margin-bottom:16px;box-shadow:0 2px 10px #0001}
+.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px}
+.stat{background:white;padding:17px;border-radius:12px}
+.stat small{color:#64748b}
+.stat h2{margin:8px 0;color:#075985}
+button{padding:11px 15px;border:0;border-radius:8px;background:#087e8b;color:white;font-weight:bold;cursor:pointer;margin:4px}
+.secondary{background:#334155}
+input,select{padding:11px;border:1px solid #cbd5e1;border-radius:8px;font-size:14px}
+.filters{display:flex;gap:9px;flex-wrap:wrap}
+.filters input{flex:1;min-width:170px}
+.status{padding:11px;background:#e0f2fe;border-radius:8px;margin-bottom:14px}
+.table-wrap{overflow-x:auto}
+table{width:100%;border-collapse:collapse;min-width:750px}
+th,td{padding:12px;border-bottom:1px solid #e2e8f0;text-align:left;font-size:14px;vertical-align:top}
+th{background:#eaf2f8}
+.empty{text-align:center;color:#64748b;padding:25px}
+</style>
+</head>
+<body>
+
+<header>
+<h2>📜 Admin Activity Log</h2>
+<p>Digital Wani - Admin कामांचा इतिहास</p>
+</header>
+
+<div class="container">
+
+<div id="status" class="status">Admin तपासणी सुरू आहे...</div>
+
+<div class="cards">
+<div class="stat">
+<small>एकूण नोंदी</small>
+<h2 id="totalCount">0</h2>
+</div>
+<div class="stat">
+<small>आजच्या नोंदी</small>
+<h2 id="todayCount">0</h2>
+</div>
+<div class="stat">
+<small>या महिन्यातील नोंदी</small>
+<h2 id="monthCount">0</h2>
+</div>
+<div class="stat">
+<small>वेगवेगळे Admin</small>
+<h2 id="adminCount">0</h2>
+</div>
+</div>
+
+<div class="card">
+<h3>🔎 Activity शोधा</h3>
+<div class="filters">
+<input id="search" placeholder="Admin / काम / तपशील शोधा" oninput="renderLogs()">
+
+<select id="actionFilter" onchange="renderLogs()">
+<option value="all">सर्व कामे</option>
+<option value="member_approved">सदस्य मंजूर</option>
+<option value="member_rejected">सदस्य नामंजूर</option>
+<option value="payment_created">पेमेंट नोंद</option>
+<option value="membership_activated">सदस्यत्व सुरू</option>
+<option value="membership_expired">सदस्यत्व संपले</option>
+<option value="notice_created">सूचना प्रकाशित</option>
+<option value="complaint_updated">तक्रार अपडेट</option>
+<option value="settings_updated">सेटिंग बदल</option>
+</select>
+
+<input type="date" id="fromDate" onchange="renderLogs()">
+<input type="date" id="toDate" onchange="renderLogs()">
+
+<button onclick="loadLogs()">🔄 Refresh</button>
+<button class="secondary" onclick="downloadCSV()">⬇ CSV डाउनलोड</button>
+<button class="secondary" onclick="window.print()">🖨 प्रिंट</button>
+</div>
+</div>
+
+<div class="card">
+<h3>📋 Admin कामांचा इतिहास</h3>
+<div class="table-wrap">
+<table>
+<thead>
+<tr>
+<th>तारीख व वेळ</th>
+<th>Admin UID</th>
+<th>कामाचा प्रकार</th>
+<th>तपशील</th>
+<th>संबंधित सदस्य</th>
+</tr>
+</thead>
+<tbody id="logTable">
+<tr><td colspan="5" class="empty">नोंदी लोड होत आहेत...</td></tr>
+</tbody>
+</table>
+</div>
+<p id="resultCount"></p>
+</div>
+
+<button class="secondary" onclick="location.href='admin-dashboard.html'">⬅ Dashboard</button>
+
+</div>
+
+<script type="module">
+import {auth,db} from "./firebase-config.js";
+
+import {
+ onAuthStateChanged
+} from "https://www.gstatic.com/firebasejs/11.6.0/firebase-auth.js";
+
+import {
+ collection,getDocs,doc,getDoc
+} from "https://www.gstatic.com/firebasejs/11.6.0/firebase-firestore.js";
+
+let authorized=false;
+let logs=[];
+
+function showStatus(text){
+ document.getElementById("status").textContent=text;
+}
+
+function getDate(value){
+ if(!value)return null;
+ if(typeof value.toDate==="function")return value.toDate();
+ const d=new Date(value);
+ return isNaN(d.getTime())?null:d;
+}
+
+function dateTime(value){
+ const d=getDate(value);
+ return d?d.toLocaleString("en-IN"):"-";
+}
+
+const actionNames={
+ member_approved:"सदस्य मंजूर",
+ member_rejected:"सदस्य नामंजूर",
+ payment_created:"पेमेंट नोंद",
+ membership_activated:"सदस्यत्व सुरू",
+ membership_expired:"सदस्यत्व संपले",
+ notice_created:"सूचना प्रकाशित",
+ complaint_updated:"तक्रार अपडेट",
+ settings_updated:"सेटिंग बदल"
+};
+
+onAuthStateChanged(auth,async user=>{
+ if(!user){
+  location.href="admin-login.html";
+  return;
+ }
+
+ try{
+  const adminSnap=await getDoc(doc(db,"admins",user.uid));
+
+  if(!adminSnap.exists()||adminSnap.data().active!==true){
+   await auth.signOut();
+   location.href="admin-login.html";
+   return;
+  }
+
+  authorized=true;
+  await loadLogs();
+
+ }catch(error){
+  showStatus("Admin तपासणी त्रुटी: "+error.message);
+ }
+});
+
+window.loadLogs=async function(){
+ if(!authorized)return;
+
+ showStatus("Activity नोंदी लोड होत आहेत...");
+
+ try{
+  const snap=await getDocs(collection(db,"activityLogs"));
+
+  logs=[];
+  snap.forEach(d=>{
+   logs.push({id:d.id,...d.data()});
+  });
+
+  logs.sort((a,b)=>{
+   const da=getDate(a.createdAt)?.getTime()||0;
+   const db=getDate(b.createdAt)?.getTime()||0;
+   return db-da;
+  });
+
+  updateStats();
+  renderLogs();
+  showStatus("Activity नोंदी लोड झाल्या.");
+
+ }catch(error){
+  console.error(error);
+  showStatus("नोंदी लोड करता आल्या नाहीत: "+error.message);
+ }
+};
+
+function updateStats(){
+ const now=new Date();
+ const today=now.toDateString();
+
+ const todayLogs=logs.filter(x=>{
+  const d=getDate(x.createdAt);
+  return d&&d.toDateString()===today;
+ });
+
+ const monthLogs=logs.filter(x=>{
+  const d=getDate(x.createdAt);
+  return d&&d.getMonth()===now.getMonth()
+   &&d.getFullYear()===now.getFullYear();
+ });
+
+ const admins=new Set(
+  logs.map(x=>x.adminUid).filter(Boolean)
+ );
+
+ document.getElementById("totalCount").textContent=logs.length;
+ document.getElementById("todayCount").textContent=todayLogs.length;
+ document.getElementById("monthCount").textContent=monthLogs.length;
+ document.getElementById("adminCount").textContent=admins.size;
+}
+
+window.renderLogs=function(){
+ const search=document.getElementById("search").value.toLowerCase().trim();
+ const action=document.getElementById("actionFilter").value;
+ const from=document.getElementById("fromDate").value;
+ const to=document.getElementById("toDate").value;
+
+ const filtered=logs.filter(x=>{
+  const text=[
+   x.adminUid,x.action,x.details,x.memberName,
+   x.memberId,x.memberType
+  ].join(" ").toLowerCase();
+
+  const d=getDate(x.createdAt);
+  const date=d?d.toISOString().slice(0,10):"";
+
+  return (!search||text.includes(search))
+   &&(action==="all"||x.action===action)
+   &&(!from||(date&&date>=from))
+   &&(!to||(date&&date<=to));
+ });
+
+ const tbody=document.getElementById("logTable");
+ tbody.innerHTML="";
+
+ if(filtered.length===0){
+  const tr=document.createElement("tr");
+  const td=document.createElement("td");
+  td.colSpan=5;
+  td.className="empty";
+  td.textContent="नोंदी उपलब्ध नाहीत.";
+  tr.appendChild(td);
+  tbody.appendChild(tr);
+ }
+
+ filtered.forEach(x=>{
+  const tr=document.createElement("tr");
+
+  const values=[
+   dateTime(x.createdAt),
+   x.adminUid||"-",
+   actionNames[x.action]||x.action||"-",
+   x.details||"-",
+   [x.memberName,x.memberType,x.memberId]
+    .filter(Boolean).join(" / ")||"-"
+  ];
+
+  values.forEach(v=>{
+   const td=document.createElement("td");
+   td.textContent=v;
+   tr.appendChild(td);
+  });
+
+  tbody.appendChild(tr);
+ });
+
+ document.getElementById("resultCount").textContent=
+  "दिसणाऱ्या नोंदी: "+filtered.length;
+};
+
+window.downloadCSV=function(){
+ const rows=[
+  ["तारीख","Admin UID","काम","तपशील","सदस्य नाव","सदस्य प्रकार","सदस्य ID"]
+ ];
+
+ logs.forEach(x=>{
+  rows.push([
+   dateTime(x.createdAt),
+   x.adminUid||"",
+   actionNames[x.action]||x.action||"",
+   x.details||"",
+   x.memberName||"",
+   x.memberType||"",
+   x.memberId||""
+  ]);
+ });
+
+ const csv="\uFEFF"+rows.map(row=>
+  row.map(v=>'"'+String(v??"").replace(/"/g,'""')+'"').join(",")
+ ).join("\n");
+
+ const blob=new Blob([csv],{type:"text/csv;charset=utf-8;"});
+ const url=URL.createObjectURL(blob);
+ const a=document.createElement("a");
+ a.href=url;
+ a.download="Digital-Wani-Activity-Log.csv";
+ a.click();
+ URL.revokeObjectURL(url);
+};
+</script>
+
+</body>
+</html>
