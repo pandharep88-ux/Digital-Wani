@@ -1,0 +1,185 @@
+
+<!DOCTYPE html>
+<html lang="mr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>मिळालेल्या पैशांचा इतिहास | Digital Wani</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;font-family:Arial,sans-serif;background:#eff6ff;color:#172554}
+header{background:linear-gradient(135deg,#1e3a8a,#2563eb);color:white;padding:20px}
+main{max-width:850px;margin:auto;padding:15px}
+.card{background:white;padding:18px;border-radius:13px;margin:14px 0;box-shadow:0 2px 10px #0001}
+.grid{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
+.stat{background:#eff6ff;padding:13px;border-radius:10px;text-align:center;font-size:13px}
+.stat b{display:block;font-size:19px;color:#1d4ed8;margin-top:7px}
+.record{border:1px solid #bfdbfe;border-radius:10px;padding:14px;margin:12px 0}
+.record h3{margin:0 0 8px}
+.info{line-height:1.9;font-size:14px}
+.back,button{display:inline-block;padding:12px 16px;border:0;border-radius:8px;background:#1d4ed8;color:white;text-decoration:none;cursor:pointer;margin-top:10px}
+input{width:100%;padding:11px;border:1px solid #bfdbfe;border-radius:8px;margin-top:8px}
+.empty{padding:20px;text-align:center;color:#64748b}
+@media(max-width:500px){.grid{grid-template-columns:1fr 1fr}}
+</style>
+</head>
+<body>
+
+<header>
+<h2>💳 मिळालेल्या पैशांचा इतिहास</h2>
+<div>Digital Wani | मजूर विभाग</div>
+</header>
+
+<main>
+<a class="back" href="worker-dashboard.html">← Dashboard</a>
+
+<div class="card">
+<h3>मजुरीचा आर्थिक आढावा</h3>
+<div class="grid">
+<div class="stat">एकूण मजुरी<b id="total">₹0</b></div>
+<div class="stat">मिळालेले पैसे<b id="paid">₹0</b></div>
+<div class="stat">बाकी रक्कम<b id="due">₹0</b></div>
+</div>
+</div>
+
+<div class="card">
+<h3>नोंदी शोधा</h3>
+<label>कामाचे नाव / मालकाचे नाव / गाव</label>
+<input id="search" placeholder="शोधा...">
+</div>
+
+<div class="card">
+<h3>पेमेंट इतिहास</h3>
+<p style="font-size:13px;color:#64748b">
+खालील माहिती तुमच्या मजुरीच्या नोंदींमधील मिळालेल्या रकमेवर आधारित आहे.
+</p>
+<div id="records">माहिती लोड होत आहे...</div>
+</div>
+</main>
+
+<script type="module">
+import {auth,db} from "./firebase-config.js";
+
+import {
+ onAuthStateChanged
+} from "https://www.gstatic.com/firebasejs/11.6.0/firebase-auth.js";
+
+import {
+ doc,getDoc,collection,query,where,getDocs
+} from "https://www.gstatic.com/firebasejs/11.6.0/firebase-firestore.js";
+
+const $=id=>document.getElementById(id);
+let allRecords=[];
+
+function money(n){
+ return "₹"+Number(n||0).toLocaleString("en-IN",{maximumFractionDigits:2});
+}
+
+function safe(value){
+ return String(value??"").replace(/[&<>"']/g,ch=>({
+ "&":"&amp;","<":"&lt;",">":"&gt;",
+ '"':"&quot;","'":"&#039;"
+ }[ch]));
+}
+
+onAuthStateChanged(auth,async user=>{
+ if(!user){
+  location.href="worker-login.html";
+  return;
+ }
+
+ try{
+  const profile=await getDoc(doc(db,"workers",user.uid));
+
+  if(!profile.exists()||profile.data().role!=="worker"){
+   $("records").textContent="मजूर खाते उपलब्ध नाही.";
+   return;
+  }
+
+  if(profile.data().approval!=="approved"||
+     profile.data().membership!=="active"){
+   $("records").textContent="Admin मंजुरी आणि Active सदस्यत्व आवश्यक आहे.";
+   return;
+  }
+
+  const q=query(
+   collection(db,"workerWages"),
+   where("workerId","==",user.uid)
+  );
+
+  const result=await getDocs(q);
+
+  allRecords=result.docs.map(d=>({
+   id:d.id,...d.data()
+  }));
+
+  allRecords.sort((a,b)=>
+   String(b.workDate||"").localeCompare(String(a.workDate||""))
+  );
+
+  showRecords(allRecords);
+
+ }catch(error){
+  console.error(error);
+  $("records").textContent="माहिती लोड झाली नाही. Rules किंवा इंटरनेट तपासा.";
+ }
+});
+
+function showRecords(items){
+ let total=0,paid=0,due=0;
+
+ items.forEach(x=>{
+  total+=Number(x.total)||0;
+  paid+=Number(x.paid)||0;
+  due+=Number(x.due)||0;
+ });
+
+ $("total").textContent=money(total);
+ $("paid").textContent=money(paid);
+ $("due").textContent=money(due);
+
+ const paymentItems=items.filter(x=>Number(x.paid)>0);
+
+ $("records").innerHTML="";
+
+ if(paymentItems.length===0){
+  $("records").innerHTML=
+   '<div class="empty">अद्याप मिळालेल्या पैशांची नोंद उपलब्ध नाही.</div>';
+  return;
+ }
+
+ paymentItems.forEach(item=>{
+  const div=document.createElement("div");
+  div.className="record";
+
+  div.innerHTML=`
+   <h3>${safe(item.workName)}</h3>
+   <div class="info">
+    <b>मालक / व्यवसाय:</b> ${safe(item.businessName)}<br>
+    <b>गाव:</b> ${safe(item.village)}<br>
+    <b>कामाची तारीख:</b> ${safe(item.workDate)}<br>
+    <b>एकूण मजुरी:</b> ${money(item.total)}<br>
+    <b>मिळालेले पैसे:</b>
+    <strong style="color:#15803d">${money(item.paid)}</strong><br>
+    <b>बाकी रक्कम:</b>
+    <strong style="color:#dc2626">${money(item.due)}</strong>
+   </div>
+  `;
+
+  $("records").appendChild(div);
+ });
+}
+
+$("search").addEventListener("input",()=>{
+ const term=$("search").value.trim().toLowerCase();
+
+ const filtered=allRecords.filter(x=>
+  [x.workName,x.businessName,x.village]
+   .some(v=>String(v||"").toLowerCase().includes(term))
+ );
+
+ showRecords(filtered);
+});
+</script>
+</body>
+</html>
