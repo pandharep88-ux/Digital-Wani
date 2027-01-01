@@ -1,0 +1,197 @@
+
+<!DOCTYPE html>
+<html lang="mr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>आपत्कालीन संपर्क व्यवस्थापन | Digital Wani</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;padding:16px;font-family:Arial;background:#eef4f8;color:#17324a}
+.box{max-width:750px;margin:15px auto;background:white;padding:20px;border-radius:15px;box-shadow:0 3px 15px #0002}
+h2{text-align:center;color:#075985}
+input,select,textarea{width:100%;padding:12px;margin:7px 0;border:1px solid #ccd5df;border-radius:8px;font-size:15px}
+button{padding:11px 15px;border:0;border-radius:8px;background:#087eaa;color:white;cursor:pointer;margin:4px}
+.danger{background:#dc2626}
+.card{padding:14px;background:#f1f5f9;border-radius:10px;margin:12px 0}
+#message{overflow-wrap:anywhere}
+</style>
+</head>
+<body>
+
+<div class="box">
+<h2>🚨 आपत्कालीन संपर्क व्यवस्थापन</h2>
+
+<form id="form">
+<input id="village" placeholder="गावाचे नाव" required>
+<input id="person" placeholder="संपर्क व्यक्तीचे नाव" required>
+
+<select id="type" required>
+<option value="">संपर्क प्रकार निवडा</option>
+<option>पोलीस</option>
+<option>रुग्णवाहिका</option>
+<option>दवाखाना</option>
+<option>अग्निशमन</option>
+<option>रक्तपेढी</option>
+<option>इतर</option>
+</select>
+
+<input id="mobile" type="tel" inputmode="numeric"
+placeholder="मोबाईल नंबर (10 अंक)" maxlength="10" required>
+
+<textarea id="details" placeholder="अतिरिक्त माहिती"></textarea>
+
+<button id="saveBtn" type="submit">संपर्क जतन करा</button>
+</form>
+
+<p id="message"></p>
+</div>
+
+<div class="box">
+<h2>📋 नोंदवलेले संपर्क</h2>
+<div id="list">माहिती लोड होत आहे...</div>
+</div>
+
+<script type="module">
+import {auth,db} from "./firebase-config.js";
+
+import {
+onAuthStateChanged
+} from "https://www.gstatic.com/firebasejs/11.6.0/firebase-auth.js";
+
+import {
+collection,addDoc,getDocs,doc,updateDoc,
+serverTimestamp,query,orderBy
+} from "https://www.gstatic.com/firebasejs/11.6.0/firebase-firestore.js";
+
+const el=id=>document.getElementById(id);
+let adminReady=false;
+let busy=false;
+
+onAuthStateChanged(auth,async user=>{
+if(!user){
+location.replace("admin-login.html");
+return;
+}
+
+try{
+const {getDoc}=await import(
+"https://www.gstatic.com/firebasejs/11.6.0/firebase-firestore.js"
+);
+const snap=await getDoc(doc(db,"admins",user.uid));
+
+if(!snap.exists()||snap.data().active!==true){
+await auth.signOut();
+location.replace("admin-login.html");
+return;
+}
+
+adminReady=true;
+loadContacts();
+
+}catch(error){
+el("message").textContent="Admin तपासणी झाली नाही.";
+console.error(error);
+}
+});
+
+async function loadContacts(){
+try{
+const q=query(collection(db,"emergencyContacts"),orderBy("createdAt","desc"));
+const snap=await getDocs(q);
+
+el("list").innerHTML="";
+
+if(snap.empty){
+el("list").textContent="अजून संपर्क नोंदवलेले नाहीत.";
+return;
+}
+
+snap.forEach(item=>{
+const d=item.data();
+
+const card=document.createElement("div");
+card.className="card";
+
+const title=document.createElement("strong");
+title.textContent=d.village+" - "+d.type;
+
+const person=document.createElement("p");
+person.textContent="नाव: "+d.person;
+
+const phone=document.createElement("p");
+phone.textContent="मोबाईल: "+d.mobile;
+
+const details=document.createElement("p");
+details.textContent="माहिती: "+(d.details||"-");
+
+const status=document.createElement("p");
+status.textContent="स्थिती: "+(d.active?"सुरू":"बंद");
+
+const toggle=document.createElement("button");
+toggle.textContent=d.active?"बंद करा":"पुन्हा सुरू करा";
+toggle.onclick=()=>toggleContact(item.id,!d.active);
+
+card.append(title,person,phone,details,status,toggle);
+el("list").appendChild(card);
+});
+
+}catch(error){
+console.error(error);
+el("list").textContent="संपर्क लोड झाले नाहीत. Firestore Rules तपासा.";
+}
+}
+
+el("form").addEventListener("submit",async e=>{
+e.preventDefault();
+
+if(!adminReady||busy)return;
+
+const mobile=el("mobile").value.trim();
+if(!/^[0-9]{10}$/.test(mobile)){
+el("message").textContent="10 अंकी मोबाईल नंबर टाका.";
+return;
+}
+
+busy=true;
+el("saveBtn").disabled=true;
+
+try{
+await addDoc(collection(db,"emergencyContacts"),{
+village:el("village").value.trim(),
+person:el("person").value.trim(),
+type:el("type").value,
+mobile,
+details:el("details").value.trim(),
+active:true,
+createdAt:serverTimestamp(),
+createdBy:auth.currentUser.uid
+});
+
+el("message").textContent="संपर्क यशस्वीरीत्या जतन झाला.";
+el("form").reset();
+await loadContacts();
+
+}catch(error){
+console.error(error);
+el("message").textContent="संपर्क जतन झाला नाही: "+error.message;
+}finally{
+busy=false;
+el("saveBtn").disabled=false;
+}
+});
+
+async function toggleContact(id,active){
+if(!adminReady)return;
+
+try{
+await updateDoc(doc(db,"emergencyContacts",id),{active});
+await loadContacts();
+}catch(error){
+alert("स्थिती बदलता आली नाही. Firestore Rules तपासा.");
+console.error(error);
+}
+}
+</script>
+</body>
+</html>
