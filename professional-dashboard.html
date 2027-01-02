@@ -1,3 +1,4 @@
+
 <!DOCTYPE html>
 <html lang="mr">
 <head>
@@ -5,24 +6,89 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="theme-color" content="#1e3a8a">
 <title>व्यावसायिक डॅशबोर्ड | Digital Wani</title>
+
 <style>
 *{box-sizing:border-box}
-body{margin:0;font-family:Arial,sans-serif;background:#eff6ff;color:#172554}
-header{background:linear-gradient(135deg,#1e3a8a,#2563eb);color:white;text-align:center;padding:25px 15px}
+body{
+margin:0;
+font-family:Arial,sans-serif;
+background:#eff6ff;
+color:#172554
+}
+header{
+background:linear-gradient(135deg,#1e3a8a,#2563eb);
+color:white;
+text-align:center;
+padding:25px 15px
+}
 header h2{margin:0 0 8px}
 main{max-width:950px;margin:auto;padding:16px}
-.card{background:white;padding:18px;border-radius:15px;margin:13px 0;box-shadow:0 3px 12px #0001}
-.grid{display:grid;grid-template-columns:repeat(2,1fr);gap:12px}
-.tile{background:white;border:1px solid #dbeafe;border-radius:14px;padding:20px 12px;text-align:center;text-decoration:none;color:#1e3a8a;box-shadow:0 3px 10px #0001}
-.tile span{font-size:30px;display:block;margin-bottom:9px}
+.card{
+background:white;
+padding:18px;
+border-radius:15px;
+margin:13px 0;
+box-shadow:0 3px 12px #0001
+}
+.grid{
+display:grid;
+grid-template-columns:repeat(2,1fr);
+gap:12px
+}
+.tile{
+background:white;
+border:1px solid #dbeafe;
+border-radius:14px;
+padding:20px 12px;
+text-align:center;
+text-decoration:none;
+color:#1e3a8a;
+box-shadow:0 3px 10px #0001;
+display:block
+}
+.tile span{
+font-size:30px;
+display:block;
+margin-bottom:9px
+}
 .tile b{font-size:15px}
-button{background:#b91c1c;color:white;border:0;padding:12px 18px;border-radius:9px;font-size:15px;cursor:pointer}
+.tile.disabled{
+opacity:.45;
+pointer-events:none;
+background:#e2e8f0
+}
+button{
+background:#b91c1c;
+color:white;
+border:0;
+padding:12px 18px;
+border-radius:9px;
+font-size:15px;
+cursor:pointer
+}
 button:disabled{opacity:.6}
-#status{color:#92400e}
-footer{text-align:center;color:#64748b;padding:20px}
-@media(min-width:650px){.grid{grid-template-columns:repeat(3,1fr)}}
+#status{
+padding:12px;
+border-radius:9px;
+background:#fef3c7;
+color:#92400e;
+line-height:1.6
+}
+#membership{
+line-height:1.8;
+overflow-wrap:anywhere
+}
+footer{
+text-align:center;
+color:#64748b;
+padding:20px
+}
+@media(min-width:650px){
+.grid{grid-template-columns:repeat(3,1fr)}
+}
 </style>
 </head>
+
 <body>
 
 <header>
@@ -31,66 +97,187 @@ footer{text-align:center;color:#64748b;padding:20px}
 </header>
 
 <main>
+
 <div class="card">
+
 <h3 id="greeting">नमस्कार!</h3>
-<p id="business">व्यवसायाची माहिती लोड होत आहे...</p>
+
+<p id="business">व्यवसायाची माहिती तपासत आहे...</p>
+
 <p id="membership">सदस्यत्व तपासत आहे...</p>
+
 <p id="status">कृपया थांबा...</p>
+
 </div>
 
-<div class="grid">
+<div class="grid" id="menu">
+
 <a class="tile" href="professional-profile.html">
-<span>👤</span><b>माझे प्रोफाइल</b>
+<span>👤</span>
+<b>माझे प्रोफाइल</b>
 </a>
-<a class="tile" href="professional-business.html">
-<span>🏢</span><b>व्यवसायाची माहिती</b>
+
+<a class="tile protected" href="professional-business.html">
+<span>🏢</span>
+<b>व्यवसायाची माहिती</b>
 </a>
-<a class="tile" href="professional-work.html">
-<span>🛠️</span><b>कामाची नोंद</b>
+
+<a class="tile protected" href="professional-work.html">
+<span>🛠️</span>
+<b>कामाची नोंद</b>
 </a>
-<a class="tile" href="professional-customers.html">
-<span>👥</span><b>ग्राहकांची माहिती</b>
+
+<a class="tile protected" href="professional-job-applications.html">
+<span>📨</span>
+<b>मजुरांचे अर्ज</b>
 </a>
-<a class="tile" href="professional-reports.html">
-<span>📊</span><b>उत्पन्न व खर्च अहवाल</b>
+
+<a class="tile protected" href="professional-customers.html">
+<span>👥</span>
+<b>ग्राहकांची माहिती</b>
 </a>
+
+<a class="tile protected" href="professional-reports.html">
+<span>📊</span>
+<b>उत्पन्न व खर्च अहवाल</b>
+</a>
+
 <a class="tile" href="professional-profile.html">
-<span>💳</span><b>सदस्यत्व माहिती</b>
+<span>💳</span>
+<b>सदस्यत्व माहिती</b>
 </a>
+
 </div>
 
 <div class="card">
-<button id="logout">लॉगआउट</button>
+<button id="logout" disabled>लॉगआउट</button>
 </div>
+
 </main>
 
-<footer>Digital Wani | आपला तालुका • आपली माणसं • आपला व्यवसाय</footer>
+<footer>
+Digital Wani | आपला तालुका • आपली माणसं • आपला व्यवसाय
+</footer>
 
 <script type="module">
+
 import {auth,db} from "./firebase-config.js";
-import {onAuthStateChanged,signOut} from "https://www.gstatic.com/firebasejs/11.6.0/firebase-auth.js";
-import {doc,getDoc} from "https://www.gstatic.com/firebasejs/11.6.0/firebase-firestore.js";
+
+import {
+onAuthStateChanged,
+signOut
+} from "https://www.gstatic.com/firebasejs/11.6.0/firebase-auth.js";
+
+import {
+doc,
+getDoc
+} from "https://www.gstatic.com/firebasejs/11.6.0/firebase-firestore.js";
 
 const $=id=>document.getElementById(id);
-let currentUser=null;
 
+let currentUser=null;
+let requestNo=0;
+let busy=false;
+
+function setProtected(enabled){
+
+document.querySelectorAll(".protected").forEach(tile=>{
+
+if(enabled){
+tile.classList.remove("disabled");
+}else{
+tile.classList.add("disabled");
+}
+
+});
+
+}
+
+function statusText(approval,membership){
+
+if(approval==="pending"){
+return "तुमची नोंदणी Admin मंजुरीसाठी प्रलंबित आहे.";
+}
+
+if(approval==="rejected"){
+return "तुमची नोंदणी नामंजूर झाली आहे. Admin शी संपर्क करा.";
+}
+
+if(approval!=="approved"){
+return "तुमच्या खात्याची मंजुरी उपलब्ध नाही.";
+}
+
+if(membership==="pending"){
+return "तुमचे सदस्यत्व प्रलंबित आहे. Admin शी संपर्क करा.";
+}
+
+if(membership==="expired"){
+return "तुमच्या सदस्यत्वाची मुदत संपली आहे.";
+}
+
+if(membership!=="active"){
+return "तुमचे सदस्यत्व सक्रिय नाही.";
+}
+
+return "तुमचे खाते सक्रिय आहे. सर्व सुविधा वापरू शकता.";
+
+}
+
+// खाते तपासणी
 onAuthStateChanged(auth,async user=>{
-currentUser=user;
+
+const thisRequest=++requestNo;
+
+setProtected(false);
+
 if(!user){
+
 location.href="professional-login.html";
+return;
+
+}
+
+currentUser=user;
+
+$("logout").disabled=false;
+
+$("status").textContent="खाते तपासत आहे...";
+
+try{
+
+const snap=await getDoc(
+doc(db,"professionals",user.uid)
+);
+
+if(
+thisRequest!==requestNo ||
+!auth.currentUser ||
+auth.currentUser.uid!==user.uid
+){
 return;
 }
 
-try{
-const snap=await getDoc(doc(db,"professionals",user.uid));
-if(!snap.exists()||snap.data().role!=="professional"){
+if(!snap.exists() || snap.data().role!=="professional"){
+
 $("status").textContent="व्यावसायिक खाते सापडले नाही.";
+
+setProtected(false);
+
+await signOut(auth);
+
+location.href="professional-login.html";
+
 return;
+
 }
 
 const p=snap.data();
-$("greeting").textContent="नमस्कार, "+(p.name||"व्यावसायिक")+"!";
-$("business").textContent="व्यवसाय: "+(p.businessName||"—")+
+
+$("greeting").textContent=
+"नमस्कार, "+(p.name||"व्यावसायिक")+"!";
+
+$("business").textContent=
+"व्यवसाय: "+(p.businessName||"—")+
 " | प्रकार: "+(p.profession||"—");
 
 const approval={
@@ -98,6 +285,7 @@ pending:"मंजुरी प्रलंबित",
 approved:"मंजूर",
 rejected:"नामंजूर"
 };
+
 const membership={
 pending:"प्रलंबित",
 active:"सक्रिय",
@@ -107,30 +295,68 @@ expired:"मुदत संपली"
 const a=approval[p.approval]||p.approval||"—";
 const m=membership[p.membership]||p.membership||"—";
 
-$("membership").textContent="मंजुरी: "+a+" | सदस्यत्व: "+m;
+$("membership").textContent=
+"Admin मंजुरी: "+a+
+" | सदस्यत्व: "+m;
 
-if(p.approval!=="approved"||p.membership!=="active"){
-$("status").textContent="सर्व व्यावसायिक सुविधा वापरण्यासाठी Admin मंजुरी आणि सक्रिय सदस्यत्व आवश्यक आहे.";
-}else{
-$("status").textContent="तुमचे खाते सक्रिय आहे.";
-}
+const active=
+p.approval==="approved" &&
+p.membership==="active";
+
+setProtected(active);
+
+$("status").textContent=statusText(
+p.approval,
+p.membership
+);
 
 }catch(e){
-$("status").textContent="माहिती लोड झाली नाही. कृपया नंतर प्रयत्न करा.";
+
+console.error(e);
+
+if(thisRequest===requestNo){
+
+$("status").textContent=
+"माहिती लोड झाली नाही. इंटरनेट तपासून पुन्हा प्रयत्न करा.";
+
+setProtected(false);
+
 }
+
+}
+
 });
 
-$("logout").onclick=async()=>{
-if(!currentUser)return;
+// Logout
+$("logout").addEventListener("click",async()=>{
+
+if(busy)return;
+
+busy=true;
+
 $("logout").disabled=true;
+
 try{
+
 await signOut(auth);
+
 location.href="professional-login.html";
+
 }catch(e){
-$("status").textContent="लॉगआउट झाले नाही.";
+
+console.error(e);
+
+$("status").textContent="लॉगआउट झाले नाही. पुन्हा प्रयत्न करा.";
+
 $("logout").disabled=false;
+
+busy=false;
+
 }
-};
+
+});
+
 </script>
+
 </body>
 </html>
