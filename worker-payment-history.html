@@ -18,8 +18,10 @@ main{max-width:850px;margin:auto;padding:15px}
 .record h3{margin:0 0 8px}
 .info{line-height:1.9;font-size:14px}
 .back,button{display:inline-block;padding:12px 16px;border:0;border-radius:8px;background:#1d4ed8;color:white;text-decoration:none;cursor:pointer;margin-top:10px}
+button:disabled{opacity:.5;cursor:not-allowed}
 input{width:100%;padding:11px;border:1px solid #bfdbfe;border-radius:8px;margin-top:8px}
 .empty{padding:20px;text-align:center;color:#64748b}
+#message{display:none;padding:12px;border-radius:8px;margin-top:12px}
 @media(max-width:500px){.grid{grid-template-columns:1fr 1fr}}
 </style>
 </head>
@@ -50,10 +52,12 @@ input{width:100%;padding:11px;border:1px solid #bfdbfe;border-radius:8px;margin-
 
 <div class="card">
 <h3>पेमेंट इतिहास</h3>
-<p style="font-size:13px;color:#64748b">
-खालील माहिती तुमच्या मजुरीच्या नोंदींमधील मिळालेल्या रकमेवर आधारित आहे.
+<p style="font-size:13px;color:#64748b;line-height:1.6">
+ही माहिती मजुरीच्या नोंदींमध्ये भरलेल्या मिळालेल्या रकमेवर आधारित आहे. ही स्वतंत्र बँक किंवा UPI व्यवहारांची पावती नाही.
 </p>
-<div id="records">माहिती लोड होत आहे...</div>
+<button type="button" id="refreshBtn">↻ पुन्हा लोड करा</button>
+<div id="message"></div>
+<div id="records">खाते तपासले जात आहे...</div>
 </div>
 </main>
 
@@ -69,63 +73,33 @@ import {
 } from "https://www.gstatic.com/firebasejs/11.6.0/firebase-firestore.js";
 
 const $=id=>document.getElementById(id);
+
 let allRecords=[];
+let currentUser=null;
+let accountVerified=false;
+let loading=false;
 
 function money(n){
- return "₹"+Number(n||0).toLocaleString("en-IN",{maximumFractionDigits:2});
+ return "₹"+Number(n||0).toLocaleString("en-IN",{
+  maximumFractionDigits:2
+ });
 }
 
 function safe(value){
  return String(value??"").replace(/[&<>"']/g,ch=>({
- "&":"&amp;","<":"&lt;",">":"&gt;",
- '"':"&quot;","'":"&#039;"
+  "&":"&amp;","<":"&lt;",">":"&gt;",
+  '"':"&quot;","'":"&#039;"
  }[ch]));
 }
 
-onAuthStateChanged(auth,async user=>{
- if(!user){
-  location.href="worker-login.html";
-  return;
- }
+function showMessage(text,success=false){
+ $("message").style.display="block";
+ $("message").style.background=success?"#dcfce7":"#fee2e2";
+ $("message").style.color=success?"#166534":"#991b1b";
+ $("message").textContent=text;
+}
 
- try{
-  const profile=await getDoc(doc(db,"workers",user.uid));
-
-  if(!profile.exists()||profile.data().role!=="worker"){
-   $("records").textContent="मजूर खाते उपलब्ध नाही.";
-   return;
-  }
-
-  if(profile.data().approval!=="approved"||
-     profile.data().membership!=="active"){
-   $("records").textContent="Admin मंजुरी आणि Active सदस्यत्व आवश्यक आहे.";
-   return;
-  }
-
-  const q=query(
-   collection(db,"workerWages"),
-   where("workerId","==",user.uid)
-  );
-
-  const result=await getDocs(q);
-
-  allRecords=result.docs.map(d=>({
-   id:d.id,...d.data()
-  }));
-
-  allRecords.sort((a,b)=>
-   String(b.workDate||"").localeCompare(String(a.workDate||""))
-  );
-
-  showRecords(allRecords);
-
- }catch(error){
-  console.error(error);
-  $("records").textContent="माहिती लोड झाली नाही. Rules किंवा इंटरनेट तपासा.";
- }
-});
-
-function showRecords(items){
+function updateStats(items){
  let total=0,paid=0,due=0;
 
  items.forEach(x=>{
@@ -137,6 +111,10 @@ function showRecords(items){
  $("total").textContent=money(total);
  $("paid").textContent=money(paid);
  $("due").textContent=money(due);
+}
+
+function showRecords(items){
+ updateStats(items);
 
  const paymentItems=items.filter(x=>Number(x.paid)>0);
 
@@ -170,7 +148,7 @@ function showRecords(items){
  });
 }
 
-$("search").addEventListener("input",()=>{
+function applySearch(){
  const term=$("search").value.trim().toLowerCase();
 
  const filtered=allRecords.filter(x=>
@@ -179,7 +157,90 @@ $("search").addEventListener("input",()=>{
  );
 
  showRecords(filtered);
+}
+
+async function loadRecords(){
+ if(!currentUser||!accountVerified||loading)return;
+
+ loading=true;
+ $("refreshBtn").disabled=true;
+ $("records").textContent="माहिती लोड होत आहे...";
+
+ try{
+  const q=query(
+   collection(db,"workerWages"),
+   where("workerId","==",currentUser.uid)
+  );
+
+  const result=await getDocs(q);
+
+  allRecords=result.docs.map(d=>({
+   id:d.id,
+   ...d.data()
+  }));
+
+  allRecords.sort((a,b)=>
+   String(b.workDate||"").localeCompare(String(a.workDate||""))
+  );
+
+  applySearch();
+
+ }catch(error){
+  console.error(error);
+  $("records").textContent=
+   "माहिती लोड झाली नाही. कृपया इंटरनेट किंवा Rules तपासा.";
+ }finally{
+  loading=false;
+  $("refreshBtn").disabled=false;
+ }
+}
+
+onAuthStateChanged(auth,async user=>{
+ accountVerified=false;
+ currentUser=null;
+ allRecords=[];
+
+ $("refreshBtn").disabled=true;
+
+ if(!user){
+  location.href="worker-login.html";
+  return;
+ }
+
+ currentUser=user;
+
+ try{
+  const profile=await getDoc(doc(db,"workers",user.uid));
+
+  if(!profile.exists()||profile.data().role!=="worker"){
+   $("records").textContent="मजूर खाते उपलब्ध नाही.";
+   return;
+  }
+
+  const p=profile.data();
+
+  if(p.approval!=="approved"||p.membership!=="active"){
+   $("records").textContent=
+    "Admin मंजुरी आणि Active सदस्यत्व आवश्यक आहे.";
+   return;
+  }
+
+  accountVerified=true;
+  $("refreshBtn").disabled=false;
+
+  await loadRecords();
+
+ }catch(error){
+  console.error(error);
+  $("records").textContent="खाते तपासता आले नाही. पुन्हा प्रयत्न करा.";
+ }
 });
+
+$("search").addEventListener("input",()=>{
+ if(accountVerified)applySearch();
+});
+
+$("refreshBtn").addEventListener("click",loadRecords);
 </script>
 </body>
 </html>
