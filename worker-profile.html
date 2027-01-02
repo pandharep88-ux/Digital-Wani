@@ -6,6 +6,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="theme-color" content="#7c2d12">
 <title>मजूर प्रोफाइल | Digital Wani</title>
+
 <style>
 *{box-sizing:border-box}
 body{margin:0;font-family:Arial,sans-serif;background:#fff7ed;color:#431407}
@@ -19,11 +20,12 @@ h3{color:#9a3412;border-bottom:1px solid #fed7aa;padding-bottom:10px}
 .item a{color:#075985;text-decoration:none}
 .status{padding:12px;border-radius:9px;background:#ffedd5;margin:12px 0;overflow-wrap:anywhere}
 button{border:0;padding:12px 17px;border-radius:9px;background:#9a3412;color:white;font-size:15px;cursor:pointer;margin:5px}
-button:disabled{opacity:.6}
+button:disabled{opacity:.6;cursor:not-allowed}
 #message{color:#b91c1c;line-height:1.6}
 footer{text-align:center;color:#64748b;padding:20px}
 </style>
 </head>
+
 <body>
 
 <header>
@@ -33,6 +35,7 @@ footer{text-align:center;color:#64748b;padding:20px}
 
 <main>
 <div class="card">
+
 <h3>वैयक्तिक माहिती</h3>
 <div class="item"><span>पूर्ण नाव</span><span id="name">—</span></div>
 <div class="item"><span>मोबाईल</span><span id="mobile">—</span></div>
@@ -55,8 +58,9 @@ footer{text-align:center;color:#64748b;padding:20px}
 
 <p id="message"></p>
 
-<button onclick="location.href='worker-dashboard.html'">डॅशबोर्ड</button>
-<button id="logout">लॉगआउट</button>
+<button type="button" onclick="location.href='worker-dashboard.html'">डॅशबोर्ड</button>
+<button type="button" id="logout">लॉगआउट</button>
+
 </div>
 </main>
 
@@ -66,128 +70,198 @@ footer{text-align:center;color:#64748b;padding:20px}
 import {auth,db} from "./firebase-config.js";
 
 import {
-onAuthStateChanged,
-signOut
+ onAuthStateChanged,
+ signOut
 } from "https://www.gstatic.com/firebasejs/11.6.0/firebase-auth.js";
 
 import {
-doc,
-getDoc
+ doc,
+ getDoc
 } from "https://www.gstatic.com/firebasejs/11.6.0/firebase-firestore.js";
 
 const $=id=>document.getElementById(id);
+
 let currentUser=null;
-let loading=false;
+let requestNumber=0;
 
 function show(id,value){
-$(id).textContent=
-value===undefined||value===null||value===""?"—":String(value);
+ $(id).textContent=
+  value===undefined||value===null||value===""?"—":String(value);
+}
+
+function getDate(value){
+
+ if(!value)return null;
+
+ let d;
+
+ if(typeof value.toDate==="function"){
+  d=value.toDate();
+ }else if(typeof value==="string"||typeof value==="number"){
+  d=new Date(value);
+ }else{
+  return null;
+ }
+
+ return d instanceof Date&&!isNaN(d.getTime())?d:null;
 }
 
 function dateText(value){
-if(!value)return "—";
-
-let d;
-
-if(typeof value.toDate==="function"){
-d=value.toDate();
-}else if(typeof value==="string"||typeof value==="number"){
-d=new Date(value);
-}else{
-return "—";
+ const d=getDate(value);
+ return d?d.toLocaleDateString("en-IN"):"—";
 }
 
-return isNaN(d.getTime())?"—":d.toLocaleDateString("en-IN");
+function clearProfile(){
+ [
+  "name","mobile","email","workType","experience",
+  "dailyWage","village","taluka","district","address",
+  "startDate","endDate"
+ ].forEach(id=>show(id,"—"));
+
+ $("approval").textContent="मंजुरी: —";
+ $("membership").textContent="सदस्यत्व: —";
 }
 
 onAuthStateChanged(auth,async user=>{
-if(loading)return;
 
-if(!user){
-location.href="worker-login.html";
-return;
-}
+ const myRequest=++requestNumber;
 
-loading=true;
-currentUser=user;
+ if(!user){
+  currentUser=null;
+  location.href="worker-login.html";
+  return;
+ }
 
-try{
-$("message").textContent="प्रोफाइल माहिती लोड होत आहे...";
+ currentUser=user;
+ clearProfile();
 
-const snap=await getDoc(doc(db,"workers",user.uid));
+ try{
 
-if(!snap.exists()||snap.data().role!=="worker"){
-$("message").textContent="मजूर खाते सापडले नाही. कृपया योग्य खात्याने लॉगिन करा.";
-await signOut(auth);
-location.href="worker-login.html";
-return;
-}
+  $("message").textContent="प्रोफाइल माहिती लोड होत आहे...";
 
-const p=snap.data();
+  const snap=await getDoc(doc(db,"workers",user.uid));
 
-show("name",p.name);
-show("email",p.email||user.email);
+  if(myRequest!==requestNumber ||
+     auth.currentUser?.uid!==user.uid){
+   return;
+  }
 
-const mobile=String(p.mobile||"").replace(/\D/g,"");
+  if(!snap.exists()||snap.data().role!=="worker"){
+   $("message").textContent=
+    "मजूर खाते सापडले नाही. कृपया योग्य खात्याने लॉगिन करा.";
 
-if(mobile.length===10){
-$("mobile").innerHTML="";
-const link=document.createElement("a");
-link.href="tel:"+mobile;
-link.textContent=p.mobile+" (कॉल करा)";
-$("mobile").appendChild(link);
-}else{
-show("mobile",p.mobile);
-}
+   await signOut(auth);
+   location.href="worker-login.html";
+   return;
+  }
 
-show("workType",p.workType);
-show("experience",p.experience!==undefined?p.experience+" वर्षे":"—");
-show("dailyWage",p.dailyWage!==undefined?"₹"+p.dailyWage:"—");
-show("village",p.village);
-show("taluka",p.taluka);
-show("district",p.district);
-show("address",p.address);
+  const p=snap.data();
 
-const approval={
-pending:"मंजुरी प्रलंबित",
-approved:"मंजूर",
-rejected:"नामंजूर"
-};
+  show("name",p.name);
+  show("email",p.email||user.email);
 
-const membership={
-pending:"प्रलंबित",
-active:"सक्रिय",
-expired:"मुदत संपली"
-};
+  const mobile=String(p.mobile||"").replace(/\D/g,"");
 
-show("approval","मंजुरी: "+(approval[p.approval]||p.approval||"—"));
-show("membership","सदस्यत्व: "+(membership[p.membership]||p.membership||"—"));
-show("startDate",dateText(p.membershipStart));
-show("endDate",dateText(p.membershipEnd));
+  if(mobile.length===10){
+   $("mobile").innerHTML="";
 
-$("message").textContent="प्रोफाइल माहिती यशस्वीरीत्या लोड झाली.";
+   const link=document.createElement("a");
+   link.href="tel:"+mobile;
+   link.textContent=p.mobile+" (कॉल करा)";
 
-}catch(e){
-console.error(e);
-$("message").textContent="माहिती लोड झाली नाही. कृपया पुन्हा प्रयत्न करा.";
-}finally{
-loading=false;
-}
+   $("mobile").appendChild(link);
+  }else{
+   show("mobile",p.mobile);
+  }
+
+  show("workType",p.workType);
+
+  show(
+   "experience",
+   p.experience!==undefined&&p.experience!==""
+    ?p.experience+" वर्षे":"—"
+  );
+
+  show(
+   "dailyWage",
+   p.dailyWage!==undefined&&p.dailyWage!==""
+    ?"₹"+p.dailyWage:"—"
+  );
+
+  show("village",p.village);
+  show("taluka",p.taluka);
+  show("district",p.district);
+  show("address",p.address);
+
+  const approval={
+   pending:"मंजुरी प्रलंबित",
+   approved:"मंजूर",
+   rejected:"नामंजूर"
+  };
+
+  show(
+   "approval",
+   "मंजुरी: "+(approval[p.approval]||p.approval||"—")
+  );
+
+  const endDate=getDate(p.membershipEnd);
+  let membershipStatus=p.membership;
+
+  if(p.membership==="active"){
+   if(!endDate || endDate.getTime()<Date.now()){
+    membershipStatus="expired";
+   }
+  }
+
+  const membership={
+   pending:"प्रलंबित",
+   active:"सक्रिय",
+   expired:"मुदत संपली"
+  };
+
+  show(
+   "membership",
+   "सदस्यत्व: "+(membership[membershipStatus]||membershipStatus||"—")
+  );
+
+  show("startDate",dateText(p.membershipStart));
+  show("endDate",dateText(p.membershipEnd));
+
+  $("message").textContent="प्रोफाइल माहिती यशस्वीरीत्या लोड झाली.";
+
+ }catch(e){
+
+  console.error(e);
+
+  if(myRequest!==requestNumber)return;
+
+  $("message").textContent=
+   "माहिती लोड झाली नाही. कृपया पुन्हा प्रयत्न करा.";
+ }
 });
 
-$("logout").onclick=async()=>{
-if(!currentUser)return;
+$("logout").addEventListener("click",async()=>{
 
-$("logout").disabled=true;
+ if(!currentUser)return;
 
-try{
-await signOut(auth);
-location.href="worker-login.html";
-}catch(e){
-$("message").textContent="लॉगआउट झाले नाही. पुन्हा प्रयत्न करा.";
-$("logout").disabled=false;
-}
-};
+ $("logout").disabled=true;
+
+ try{
+
+  await signOut(auth);
+  location.href="worker-login.html";
+
+ }catch(e){
+
+  console.error(e);
+
+  $("message").textContent=
+   "लॉगआउट झाले नाही. पुन्हा प्रयत्न करा.";
+
+  $("logout").disabled=false;
+ }
+});
+
 </script>
 </body>
 </html>
