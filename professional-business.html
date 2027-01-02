@@ -1,0 +1,198 @@
+
+<!DOCTYPE html>
+<html lang="mr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#1e3a8a">
+<title>व्यवसायाची माहिती | Digital Wani</title>
+
+<style>
+*{box-sizing:border-box}
+body{
+margin:0;
+font-family:Arial,sans-serif;
+background:#eff6ff;
+color:#172554
+}
+header{
+background:linear-gradient(135deg,#1e3a8a,#2563eb);
+color:white;
+text-align:center;
+padding:22px 15px
+}
+main{max-width:750px;margin:auto;padding:16px}
+.card{
+background:white;
+padding:20px;
+border-radius:15px;
+margin:15px 0;
+box-shadow:0 3px 12px #0001
+}
+h3{margin-top:0;color:#1e3a8a}
+.info{
+padding:13px 0;
+border-bottom:1px solid #e2e8f0;
+display:flex;
+justify-content:space-between;
+gap:12px;
+flex-wrap:wrap
+}
+.info:last-child{border-bottom:0}
+.info span{color:#64748b}
+.info b{text-align:right;overflow-wrap:anywhere}
+button{
+background:#1e40af;
+color:white;
+border:0;
+padding:12px 18px;
+border-radius:9px;
+font-size:15px;
+cursor:pointer
+}
+footer{
+text-align:center;
+color:#64748b;
+padding:20px
+}
+#status{
+background:#fef3c7;
+color:#92400e;
+padding:12px;
+border-radius:9px;
+line-height:1.6
+}
+</style>
+</head>
+
+<body>
+
+<header>
+<h2>🏢 Digital Wani</h2>
+<p>माझ्या व्यवसायाची माहिती</p>
+</header>
+
+<main>
+
+<div class="card">
+<h3>व्यवसायाची माहिती</h3>
+<p id="status">माहिती लोड होत आहे...</p>
+<div id="details"></div>
+</div>
+
+<div class="card">
+<button onclick="history.back()">⬅ मागे जा</button>
+</div>
+
+</main>
+
+<footer>
+Digital Wani | आपला तालुका • आपली माणसं • आपला व्यवसाय
+</footer>
+
+<script type="module">
+
+import {auth,db} from "./firebase-config.js";
+
+import {
+onAuthStateChanged
+} from "https://www.gstatic.com/firebasejs/11.6.0/firebase-auth.js";
+
+import {
+doc,getDoc
+} from "https://www.gstatic.com/firebasejs/11.6.0/firebase-firestore.js";
+
+const $=id=>document.getElementById(id);
+
+function addRow(label,value){
+
+const row=document.createElement("div");
+row.className="info";
+
+const title=document.createElement("span");
+title.textContent=label;
+
+const data=document.createElement("b");
+data.textContent=value||"—";
+
+row.append(title,data);
+
+$("details").appendChild(row);
+
+}
+
+let requestNo=0;
+
+onAuthStateChanged(auth,async user=>{
+
+const thisRequest=++requestNo;
+
+if(!user){
+location.href="professional-login.html";
+return;
+}
+
+try{
+
+const snap=await getDoc(
+doc(db,"professionals",user.uid)
+);
+
+if(
+thisRequest!==requestNo ||
+!auth.currentUser ||
+auth.currentUser.uid!==user.uid
+)return;
+
+if(!snap.exists() || snap.data().role!=="professional"){
+
+$("status").textContent="व्यावसायिक खाते सापडले नाही.";
+return;
+
+}
+
+const p=snap.data();
+
+$("status").textContent=
+"तुमच्या नोंदणीवेळी दिलेली व्यवसायाची माहिती खाली दिली आहे.";
+
+const approval={
+pending:"मंजुरी प्रलंबित",
+approved:"मंजूर",
+rejected:"नामंजूर"
+};
+
+const membership={
+pending:"प्रलंबित",
+active:"सक्रिय",
+expired:"मुदत संपली"
+};
+
+addRow("व्यवसायाचे नाव",p.businessName);
+addRow("व्यवसायाचा प्रकार",p.profession);
+addRow("मालकाचे नाव",p.name);
+addRow("मोबाईल नंबर",p.mobile);
+addRow("ई-मेल",p.email);
+addRow("अनुभव (वर्षे)",p.experience);
+addRow("गाव",p.village);
+addRow("तालुका",p.taluka);
+addRow("जिल्हा",p.district);
+addRow("पूर्ण पत्ता",p.address);
+addRow("Admin मंजुरी",approval[p.approval]||p.approval);
+addRow("सदस्यत्व",membership[p.membership]||p.membership);
+
+}catch(e){
+
+console.error(e);
+
+$("status").textContent=
+"माहिती लोड झाली नाही. कृपया इंटरनेट तपासून पुन्हा प्रयत्न करा.";
+
+}
+
+});
+
+</script>
+
+</body>
+</html>
