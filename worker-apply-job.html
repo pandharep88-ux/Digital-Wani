@@ -4,7 +4,9 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#075985">
 <title>कामासाठी अर्ज | Digital Wani</title>
+
 <style>
 *{box-sizing:border-box}
 body{margin:0;font-family:Arial,sans-serif;background:#f1f5f9;color:#172033}
@@ -15,11 +17,12 @@ h2,h3{margin-top:0}
 label{display:block;font-weight:bold;margin:14px 0 6px}
 input,textarea{width:100%;padding:12px;border:1px solid #cbd5e1;border-radius:8px;font-size:15px}
 button,.back{display:inline-block;border:0;border-radius:8px;padding:12px 17px;background:#075985;color:white;cursor:pointer;text-decoration:none;margin-top:15px}
-button:disabled{opacity:.5}
-#message{padding:12px;border-radius:8px;margin-top:12px;display:none}
-.info{line-height:1.8}
+button:disabled{opacity:.5;cursor:not-allowed}
+#message{padding:12px;border-radius:8px;margin-top:12px;display:none;line-height:1.6;overflow-wrap:anywhere}
+.info{line-height:1.8;overflow-wrap:anywhere}
 </style>
 </head>
+
 <body>
 
 <header>
@@ -28,6 +31,7 @@ button:disabled{opacity:.5}
 </header>
 
 <main>
+
 <a class="back" href="worker-available-jobs.html">← उपलब्ध कामे</a>
 
 <div class="card">
@@ -39,23 +43,27 @@ button:disabled{opacity:.5}
 <h3>मजुराची माहिती</h3>
 
 <form id="applyForm">
-<label>पूर्ण नाव</label>
+
+<label for="workerName">पूर्ण नाव</label>
 <input id="workerName" readonly required>
 
-<label>मोबाईल नंबर</label>
+<label for="workerMobile">मोबाईल नंबर</label>
 <input id="workerMobile" readonly required>
 
-<label>गाव</label>
+<label for="workerVillage">गाव</label>
 <input id="workerVillage" readonly>
 
-<label>व्यावसायिकासाठी संदेश (ऐच्छिक)</label>
-<textarea id="messageText" rows="4" maxlength="500" placeholder="आपल्याला या कामाचा अनुभव असल्यास लिहा..."></textarea>
+<label for="messageText">व्यावसायिकासाठी संदेश (ऐच्छिक)</label>
+<textarea id="messageText" rows="4" maxlength="500"
+placeholder="आपल्याला या कामाचा अनुभव असल्यास लिहा..."></textarea>
 
 <button id="submitBtn" type="submit">अर्ज पाठवा</button>
+
 </form>
 
-<div id="message"></div>
+<div id="message" role="status" aria-live="polite"></div>
 </div>
+
 </main>
 
 <script type="module">
@@ -70,23 +78,29 @@ import {
  addDoc,serverTimestamp
 } from "https://www.gstatic.com/firebasejs/11.6.0/firebase-firestore.js";
 
-const params = new URLSearchParams(location.search);
-const jobId = params.get("id");
+const params=new URLSearchParams(location.search);
+const jobId=params.get("id");
 
-const jobInfo = document.getElementById("jobInfo");
-const form = document.getElementById("applyForm");
-const submitBtn = document.getElementById("submitBtn");
-const messageBox = document.getElementById("message");
+const jobInfo=document.getElementById("jobInfo");
+const form=document.getElementById("applyForm");
+const submitBtn=document.getElementById("submitBtn");
+const messageBox=document.getElementById("message");
 
-let user = null;
-let worker = null;
-let job = null;
-let alreadyApplied = false;
+let user=null;
+let worker=null;
+let job=null;
+let alreadyApplied=false;
+let ready=false;
+let processing=false;
+let requestNumber=0;
 
 function safe(value){
- return String(value ?? "").replace(/[&<>"']/g, ch => ({
-  "&":"&amp;","<":"&lt;",">":"&gt;",
-  '"':"&quot;","'":"&#039;"
+ return String(value??"").replace(/[&<>"']/g,ch=>({
+  "&":"&amp;",
+  "<":"&lt;",
+  ">":"&gt;",
+  '"':"&quot;",
+  "'":"&#039;"
  }[ch]));
 }
 
@@ -98,54 +112,125 @@ function showMessage(text,success=false){
 }
 
 function disableForm(text){
+ ready=false;
  submitBtn.disabled=true;
  submitBtn.textContent=text;
 }
 
-onAuthStateChanged(auth,async currentUser=>{
- if(!currentUser){
-  location.href="worker-login.html";
+function getMembershipEndDate(value){
+ if(!value||typeof value.toDate!=="function")return null;
+
+ const date=value.toDate();
+
+ if(!(date instanceof Date)||isNaN(date.getTime()))return null;
+
+ return date;
+}
+
+function hasValidMembership(data){
+ const endDate=getMembershipEndDate(data.membershipEnd);
+
+ return data.role==="worker"
+  &&data.approval==="approved"
+  &&data.membership==="active"
+  &&endDate!==null
+  &&endDate.getTime()>Date.now();
+}
+
+async function getWorkerData(uid){
+ const snap=await getDoc(doc(db,"workers",uid));
+
+ if(!snap.exists())return null;
+
+ const data=snap.data();
+
+ if(!hasValidMembership(data))return null;
+
+ return data;
+}
+
+async function getJobData(){
+ const snap=await getDoc(doc(db,"jobs",jobId));
+
+ if(!snap.exists())return null;
+
+ return snap.data();
+}
+
+async function checkExistingApplication(uid){
+ const existingQuery=query(
+  collection(db,"jobApplications"),
+  where("workerId","==",uid),
+  where("jobId","==",jobId)
+ );
+
+ const existing=await getDocs(existingQuery);
+
+ return !existing.empty;
+}
+
+function showJob(data){
+ jobInfo.className="info";
+
+ jobInfo.innerHTML=`
+  <b>काम:</b> ${safe(data.title)}<br>
+  <b>व्यवसाय:</b> ${safe(data.businessName)}<br>
+  <b>व्यवसाय प्रकार:</b> ${safe(data.profession)}<br>
+  <b>कामाचा प्रकार:</b> ${safe(data.workType)}<br>
+  <b>गाव:</b> ${safe(data.village)}<br>
+  <b>ठिकाण:</b> ${safe(data.location)}<br>
+  <b>कामाचे दिवस:</b> ${safe(data.days)}<br>
+  <b>मजुरी:</b> ₹${safe(data.wage)} प्रति दिवस<br>
+  <b>मजूर आवश्यक:</b> ${safe(data.workersNeeded)}<br>
+  <b>काम सुरू होण्याची तारीख:</b> ${safe(data.startDate)}<br>
+  <b>वर्णन:</b><br>${safe(data.description)}
+ `;
+}
+
+async function loadPage(currentUser){
+
+ const myRequest=++requestNumber;
+
+ ready=false;
+ user=currentUser;
+
+ if(!jobId){
+  jobInfo.textContent="कामाची माहिती उपलब्ध नाही. उपलब्ध कामांच्या पेजवरून अर्ज करा.";
+  disableForm("अर्ज करता येणार नाही");
   return;
  }
 
- user=currentUser;
-
  try{
-  if(!jobId){
-   jobInfo.textContent="कामाची माहिती उपलब्ध नाही. कृपया उपलब्ध कामांच्या पेजवरून अर्ज करा.";
-   disableForm("अर्ज करता येणार नाही");
-   return;
-  }
 
-  const workerSnap=await getDoc(doc(db,"workers",user.uid));
+  const workerData=await getWorkerData(user.uid);
 
-  if(!workerSnap.exists() || workerSnap.data().role!=="worker"){
-   showMessage("मजूर खाते उपलब्ध नाही.");
+  if(myRequest!==requestNumber||
+     auth.currentUser?.uid!==user.uid)return;
+
+  if(!workerData){
+   showMessage("अर्ज करण्यासाठी Admin मंजुरी आणि वैध Active सदस्यत्व आवश्यक आहे.");
    disableForm("अर्ज बंद");
    return;
   }
 
-  worker=workerSnap.data();
+  worker=workerData;
 
-  if(worker.approval!=="approved" || worker.membership!=="active"){
-   showMessage("अर्ज करण्यासाठी Admin मंजुरी आणि Active सदस्यत्व आवश्यक आहे.");
-   disableForm("अर्ज बंद");
-   return;
-  }
+  document.getElementById("workerName").value=worker.name||"";
+  document.getElementById("workerMobile").value=worker.mobile||"";
+  document.getElementById("workerVillage").value=worker.village||"";
 
-  document.getElementById("workerName").value=worker.name || "";
-  document.getElementById("workerMobile").value=worker.mobile || "";
-  document.getElementById("workerVillage").value=worker.village || "";
+  const jobData=await getJobData();
 
-  const jobSnap=await getDoc(doc(db,"jobs",jobId));
+  if(myRequest!==requestNumber||
+     auth.currentUser?.uid!==user.uid)return;
 
-  if(!jobSnap.exists()){
+  if(!jobData){
    jobInfo.textContent="हे काम उपलब्ध नाही.";
    disableForm("काम उपलब्ध नाही");
    return;
   }
 
-  job=jobSnap.data();
+  job=jobData;
 
   if(job.status!=="open"){
    jobInfo.textContent="या कामासाठी अर्ज बंद झाले आहेत.";
@@ -153,71 +238,148 @@ onAuthStateChanged(auth,async currentUser=>{
    return;
   }
 
-  jobInfo.innerHTML=`
-   <b>काम:</b> ${safe(job.title)}<br>
-   <b>व्यवसाय:</b> ${safe(job.businessName)}<br>
-   <b>गाव:</b> ${safe(job.village)}<br>
-   <b>ठिकाण:</b> ${safe(job.location)}<br>
-   <b>कामाचे दिवस:</b> ${safe(job.days)}<br>
-   <b>मजुरी:</b> ₹${safe(job.wage)} प्रति दिवस<br>
-   <b>मजूर आवश्यक:</b> ${safe(job.workersNeeded)}<br>
-   <b>काम सुरू होण्याची तारीख:</b> ${safe(job.startDate)}<br>
-   <b>वर्णन:</b> ${safe(job.description)}
-  `;
+  showJob(job);
 
-  const existingQuery=query(
-   collection(db,"jobApplications"),
-   where("workerId","==",user.uid),
-   where("jobId","==",jobId)
-  );
+  const exists=await checkExistingApplication(user.uid);
 
-  const existing=await getDocs(existingQuery);
+  if(myRequest!==requestNumber||
+     auth.currentUser?.uid!==user.uid)return;
 
-  if(!existing.empty){
+  if(exists){
    alreadyApplied=true;
    showMessage("आपण या कामासाठी आधीच अर्ज केला आहे.");
    disableForm("अर्ज आधीच केला आहे");
+   return;
   }
+
+  ready=true;
+  submitBtn.disabled=false;
+  submitBtn.textContent="अर्ज पाठवा";
 
  }catch(error){
   console.error(error);
+
+  if(myRequest!==requestNumber)return;
+
   showMessage("माहिती लोड झाली नाही. कृपया नंतर प्रयत्न करा.");
   disableForm("सध्या उपलब्ध नाही");
  }
+}
+
+onAuthStateChanged(auth,async currentUser=>{
+
+ const myRequest=++requestNumber;
+
+ if(!currentUser){
+  ready=false;
+  location.href="worker-login.html";
+  return;
+ }
+
+ user=currentUser;
+
+ await loadPage(currentUser);
+
+ if(myRequest>requestNumber)return;
 });
 
+// अर्ज पाठवणे
 form.addEventListener("submit",async event=>{
  event.preventDefault();
 
- if(!user || !worker || !job || alreadyApplied) return;
+ if(processing||!ready||!user||!worker||!job||alreadyApplied)return;
+
+ processing=true;
+ ready=false;
 
  submitBtn.disabled=true;
  submitBtn.textContent="अर्ज पाठवत आहोत...";
 
  try{
+
+  if(!auth.currentUser||
+     auth.currentUser.uid!==user.uid){
+   throw new Error("LOGIN_CHANGED");
+  }
+
+  // अर्ज पाठवण्यापूर्वी मजूर पुन्हा तपासा
+  const freshWorker=await getWorkerData(user.uid);
+
+  if(!freshWorker){
+   showMessage("आपले सदस्यत्व वैध नाही किंवा खाते मंजूर नाही.");
+   disableForm("अर्ज बंद");
+   return;
+  }
+
+  // काम अजून खुले आहे का ते तपासा
+  const freshJob=await getJobData();
+
+  if(!freshJob||freshJob.status!=="open"){
+   showMessage("हे काम आता उपलब्ध नाही. अर्ज करता येणार नाही.");
+   disableForm("काम बंद");
+   return;
+  }
+
+  // आधी अर्ज केला आहे का ते पुन्हा तपासा
+  const exists=await checkExistingApplication(user.uid);
+
+  if(exists){
+   alreadyApplied=true;
+   showMessage("आपण या कामासाठी आधीच अर्ज केला आहे.");
+   disableForm("अर्ज आधीच केला आहे");
+   return;
+  }
+
+  if(!auth.currentUser||
+     auth.currentUser.uid!==user.uid){
+   throw new Error("LOGIN_CHANGED");
+  }
+
+  const messageText=document.getElementById("messageText").value.trim();
+
   await addDoc(collection(db,"jobApplications"),{
    workerId:user.uid,
-   workerName:worker.name || "",
-   workerMobile:worker.mobile || "",
+   workerName:freshWorker.name||"",
+   workerMobile:freshWorker.mobile||"",
+   workerVillage:freshWorker.village||"",
    jobId:jobId,
-   jobTitle:job.title || "",
-   postedBy:job.postedBy || "",
-   businessName:job.businessName || "",
-   village:job.village || "",
-   message:document.getElementById("messageText").value.trim(),
+   jobTitle:freshJob.title||"",
+   postedBy:freshJob.postedBy||"",
+   businessName:freshJob.businessName||"",
+   village:freshJob.village||"",
+   message:messageText,
    status:"pending",
    appliedAt:serverTimestamp()
   });
 
   alreadyApplied=true;
-  showMessage("आपला अर्ज यशस्वीपणे पाठवला आहे!",true);
+
+  showMessage("आपला अर्ज यशस्वीपणे पाठवला आहे! व्यावसायिकाकडून अर्ज तपासला जाईल.",true);
+
+  form.querySelectorAll("input,textarea").forEach(el=>{
+   el.disabled=true;
+  });
+
   disableForm("अर्ज पाठवला आहे");
 
  }catch(error){
+
   console.error(error);
-  showMessage("अर्ज पाठवता आला नाही. Rules लागू झाल्यानंतर पुन्हा प्रयत्न करा.");
+
+  if(error.message==="LOGIN_CHANGED"){
+   showMessage("लॉगिन बदलले आहे. पुन्हा लॉगिन करा.");
+  }else if(error.code==="permission-denied"){
+   showMessage("अर्ज पाठवण्याची परवानगी नाही. Firestore Rules तपासणे आवश्यक आहे.");
+  }else{
+   showMessage("अर्ज पाठवता आला नाही. कृपया पुन्हा प्रयत्न करा.");
+  }
+
+  ready=true;
   submitBtn.disabled=false;
-  submitBtn.textContent="अर्ज पाठवा";
+  submitBtn.textContent="पुन्हा अर्ज पाठवा";
+
+ }finally{
+  processing=false;
  }
 });
 </script>
