@@ -1,0 +1,128 @@
+
+<!DOCTYPE html>
+<html lang="mr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#1e3a8a">
+<title>दुकानदार लॉगिन | Digital Wani</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;font-family:Arial,sans-serif;background:linear-gradient(135deg,#dbeafe,#eff6ff);min-height:100vh;display:flex;align-items:center;justify-content:center;padding:18px;color:#172554}
+.card{background:white;width:100%;max-width:420px;padding:25px;border-radius:18px;box-shadow:0 8px 30px #1e3a8a20}
+h2{text-align:center;color:#1e3a8a;margin:0 0 8px}
+.sub{text-align:center;color:#64748b;margin-bottom:24px}
+label{display:block;font-weight:bold;margin:14px 0 7px}
+input{width:100%;padding:13px;border:1px solid #cbd5e1;border-radius:9px;font-size:16px}
+button{width:100%;padding:14px;margin-top:20px;background:#1e40af;color:white;border:0;border-radius:9px;font-size:16px;font-weight:bold;cursor:pointer}
+button:disabled{opacity:.6;cursor:not-allowed}
+.links{text-align:center;margin-top:18px;line-height:2}
+a{color:#1d4ed8;text-decoration:none}
+#message{margin-top:15px;padding:11px;border-radius:8px;display:none;line-height:1.5}
+.error{background:#fee2e2;color:#991b1b}
+.success{background:#dcfce7;color:#166534}
+</style>
+</head>
+<body>
+<div class="card">
+<h2>🏪 दुकानदार लॉगिन</h2>
+<div class="sub">Digital Wani – आपला तालुका • आपली माणसं • आपला व्यवसाय</div>
+
+<form id="loginForm">
+<label>ईमेल आयडी</label>
+<input type="email" id="email" placeholder="आपला ईमेल टाका" required autocomplete="username">
+
+<label>पासवर्ड</label>
+<input type="password" id="password" placeholder="पासवर्ड टाका" required autocomplete="current-password">
+
+<button type="submit" id="loginBtn">लॉगिन करा</button>
+</form>
+
+<div id="message"></div>
+
+<div class="links">
+<a href="shopkeeper-register.html">नवीन दुकानदार नोंदणी</a><br>
+<a href="index.html">मुख्य पानावर जा</a>
+</div>
+</div>
+
+<script type="module">
+import {auth,db} from "./firebase-config.js";
+import {signInWithEmailAndPassword}
+from "https://www.gstatic.com/firebasejs/11.6.0/firebase-auth.js";
+import {doc,getDoc}
+from "https://www.gstatic.com/firebasejs/11.6.0/firebase-firestore.js";
+
+const form=document.getElementById("loginForm");
+const btn=document.getElementById("loginBtn");
+const msg=document.getElementById("message");
+
+function showMessage(text,type){
+ msg.textContent=text;
+ msg.className=type;
+ msg.style.display="block";
+}
+
+form.addEventListener("submit",async e=>{
+ e.preventDefault();
+ msg.style.display="none";
+ btn.disabled=true;
+ btn.textContent="तपासणी सुरू आहे...";
+
+ const email=document.getElementById("email").value.trim();
+ const password=document.getElementById("password").value;
+
+ try{
+  const credential=await signInWithEmailAndPassword(auth,email,password);
+  const user=credential.user;
+
+  const profile=await getDoc(doc(db,"shopkeepers",user.uid));
+
+  if(!profile.exists()){
+   await auth.signOut();
+   showMessage("दुकानदार प्रोफाइल सापडले नाही. नोंदणी तपासा.","error");
+   return;
+  }
+
+  const data=profile.data();
+
+  if(data.role!=="shopkeeper"){
+   await auth.signOut();
+   showMessage("हे खाते दुकानदारासाठी नाही.","error");
+   return;
+  }
+
+  if(data.approval!=="approved"){
+   await auth.signOut();
+   showMessage("आपली नोंदणी Admin कडून मंजूर झालेली नाही.","error");
+   return;
+  }
+
+  if(data.membership!=="active"){
+   await auth.signOut();
+   showMessage("आपले सदस्यत्व सक्रिय नाही. कृपया Admin शी संपर्क साधा.","error");
+   return;
+  }
+
+  showMessage("लॉगिन यशस्वी. डॅशबोर्ड उघडत आहे...","success");
+  window.location.href="shopkeeper-dashboard.html";
+
+ }catch(error){
+  console.error(error);
+  let message="लॉगिन करता आले नाही. ईमेल आणि पासवर्ड तपासा.";
+  if(error.code==="auth/invalid-credential"||error.code==="auth/wrong-password"||error.code==="auth/user-not-found"){
+   message="ईमेल किंवा पासवर्ड चुकीचा आहे.";
+  }else if(error.code==="auth/too-many-requests"){
+   message="अनेक प्रयत्न झाले आहेत. थोड्या वेळाने पुन्हा प्रयत्न करा.";
+  }else if(error.code==="auth/network-request-failed"){
+   message="इंटरनेट कनेक्शन तपासा.";
+  }
+  showMessage(message,"error");
+ }finally{
+  btn.disabled=false;
+  btn.textContent="लॉगिन करा";
+ }
+});
+</script>
+</body>
+</html>
