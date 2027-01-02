@@ -4,159 +4,466 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#b45309">
 <title>दुकानदार व्यवस्थापन | Digital Wani</title>
+
 <style>
 *{box-sizing:border-box}
-body{margin:0;font-family:Arial,sans-serif;background:#fff7ed;color:#49301a}
-header{background:#b45309;color:white;padding:20px;text-align:center}
-header h1{margin:0}
-main{max-width:950px;margin:auto;padding:16px}
-input,button{font:inherit;padding:12px;border-radius:8px}
-input{width:100%;border:1px solid #aaa;margin:12px 0}
-button{border:0;background:#b45309;color:white;cursor:pointer}
-button:disabled{opacity:.5}
-.card{background:white;border-radius:14px;padding:18px;margin:14px 0;box-shadow:0 3px 12px #0002}
-.actions{display:flex;gap:10px;flex-wrap:wrap;margin-top:12px}
-.reject{background:#b3261e}
-.back{background:#444}
-#status{font-weight:bold}
+body{
+ margin:0;
+ font-family:Arial,sans-serif;
+ background:#fff7ed;
+ color:#49301a;
+}
+header{
+ background:linear-gradient(135deg,#92400e,#d97706);
+ color:white;
+ padding:22px 15px;
+ text-align:center;
+}
+header h1{margin:0 0 7px;font-size:23px}
+header p{margin:0;font-size:14px}
+main{max-width:1000px;margin:auto;padding:15px}
+button,select,input{font:inherit}
+button{
+ border:0;
+ border-radius:8px;
+ padding:11px 14px;
+ cursor:pointer;
+ font-weight:bold;
+}
+button:disabled{opacity:.5;cursor:not-allowed}
+.back{background:#444;color:white;margin-bottom:15px}
+.membership-link{
+ display:block;
+ text-align:center;
+ background:#0369a1;
+ color:white;
+ text-decoration:none;
+ padding:13px;
+ border-radius:10px;
+ font-weight:bold;
+ margin:12px 0;
+}
+.filters{
+ display:grid;
+ grid-template-columns:1fr 180px;
+ gap:10px;
+ margin:15px 0;
+}
+input,select{
+ width:100%;
+ padding:12px;
+ border:1px solid #d6bda5;
+ border-radius:9px;
+ background:white;
+}
+.summary{
+ display:grid;
+ grid-template-columns:repeat(3,1fr);
+ gap:10px;
+ margin:15px 0;
+}
+.stat{
+ background:white;
+ padding:14px 8px;
+ text-align:center;
+ border-radius:12px;
+ box-shadow:0 2px 8px #0001;
+}
+.stat strong{display:block;font-size:21px;color:#92400e}
+.stat small{color:#64748b}
+.card{
+ background:white;
+ border-radius:14px;
+ padding:17px;
+ margin:14px 0;
+ box-shadow:0 3px 12px #0002;
+}
+.card h3{margin:0 0 12px;color:#92400e}
+.details{
+ display:grid;
+ grid-template-columns:repeat(2,1fr);
+ gap:8px;
+}
+.detail{
+ background:#fffbeb;
+ padding:9px;
+ border-radius:8px;
+ font-size:13px;
+ overflow-wrap:anywhere;
+}
+.detail b{display:block;color:#78350f;margin-bottom:4px}
+.badge{
+ display:inline-block;
+ padding:5px 9px;
+ border-radius:20px;
+ font-size:12px;
+ font-weight:bold;
+ margin:3px 3px 3px 0;
+}
+.pending{background:#fef3c7;color:#92400e}
+.approved{background:#dcfce7;color:#166534}
+.rejected{background:#fee2e2;color:#991b1b}
+.active{background:#dcfce7;color:#166534}
+.expired{background:#fee2e2;color:#991b1b}
+.actions{
+ display:flex;
+ gap:9px;
+ flex-wrap:wrap;
+ margin-top:14px;
+}
+.approve{background:#15803d;color:white}
+.reject{background:#b91c1c;color:white}
+.neutral{background:#e2e8f0;color:#334155}
+#status{
+ padding:12px;
+ background:#fff;
+ border-radius:9px;
+ margin:12px 0;
+ line-height:1.5;
+}
+.empty{text-align:center;padding:25px;color:#64748b}
+@media(max-width:520px){
+ .filters{grid-template-columns:1fr}
+ .summary{grid-template-columns:repeat(3,1fr)}
+ .details{grid-template-columns:1fr}
+ .stat strong{font-size:18px}
+}
 </style>
 </head>
+
 <body>
+
 <header>
-<h1>🏪 दुकानदार व्यवस्थापन</h1>
-<p>Digital Wani</p>
+ <h1>🏪 दुकानदार व्यवस्थापन</h1>
+ <p>Digital Wani | Admin विभाग</p>
 </header>
 
 <main>
-<button class="back" id="back">← Admin Dashboard</button>
-<h2>दुकानदारांची यादी</h2>
-<input id="search" placeholder="नाव, दुकान, मोबाईल किंवा गाव शोधा">
-<p id="status">लोड होत आहे...</p>
-<div id="list"></div>
+
+ <button class="back" id="back">← Admin Dashboard</button>
+
+ <a class="membership-link" href="admin-membership.html">
+ 💳 सदस्यत्व व फी व्यवस्थापन उघडा
+ </a>
+
+ <h2>दुकानदारांची यादी</h2>
+
+ <div class="summary">
+  <div class="stat">
+   <strong id="totalCount">0</strong>
+   <small>एकूण</small>
+  </div>
+  <div class="stat">
+   <strong id="pendingCount">0</strong>
+   <small>प्रलंबित</small>
+  </div>
+  <div class="stat">
+   <strong id="approvedCount">0</strong>
+   <small>मंजूर</small>
+  </div>
+ </div>
+
+ <div class="filters">
+  <input id="search" placeholder="नाव, दुकान, मोबाईल किंवा गाव शोधा">
+  <select id="filter">
+   <option value="all">सर्व दुकानदार</option>
+   <option value="pending">प्रलंबित मंजुरी</option>
+   <option value="approved">मंजूर</option>
+   <option value="rejected">नाकारलेले</option>
+   <option value="active">सक्रिय सदस्यत्व</option>
+   <option value="expired">मुदत संपलेले</option>
+  </select>
+ </div>
+
+ <p id="status">माहिती लोड होत आहे...</p>
+ <div id="list"></div>
+
 </main>
 
 <script type="module">
+
 import {auth,db} from "./firebase-config.js";
 
 import {
-onAuthStateChanged
+ onAuthStateChanged
 } from "https://www.gstatic.com/firebasejs/11.6.0/firebase-auth.js";
 
 import {
-doc,getDoc,getDocs,collection,updateDoc
+ doc,getDoc,getDocs,collection,updateDoc
 } from "https://www.gstatic.com/firebasejs/11.6.0/firebase-firestore.js";
 
 const list=document.getElementById("list");
 const status=document.getElementById("status");
 const search=document.getElementById("search");
+const filter=document.getElementById("filter");
 
 let shopkeepers=[];
+let adminReady=false;
 
 document.getElementById("back").onclick=()=>{
-location.href="admin-dashboard.html";
+ location.href="admin-dashboard.html";
 };
+
+function dateText(value){
+ if(!value)return "—";
+ try{
+  const d=value.toDate?value.toDate():new Date(value);
+  if(isNaN(d.getTime()))return "—";
+  return d.toLocaleDateString("mr-IN");
+ }catch{
+  return "—";
+ }
+}
+
+function badge(text,type){
+ const span=document.createElement("span");
+ span.className="badge "+type;
+ span.textContent=text;
+ return span;
+}
+
+function updateSummary(){
+ document.getElementById("totalCount").textContent=shopkeepers.length;
+
+ document.getElementById("pendingCount").textContent=
+ shopkeepers.filter(s=>(s.approval||"pending")==="pending").length;
+
+ document.getElementById("approvedCount").textContent=
+ shopkeepers.filter(s=>s.approval==="approved").length;
+}
 
 function render(){
-const q=search.value.trim().toLowerCase();
-list.replaceChildren();
 
-const filtered=shopkeepers.filter(s=>
-[s.name,s.shopName,s.mobile,s.village,s.businessType]
-.some(v=>String(v??"").toLowerCase().includes(q))
-);
+ if(!adminReady)return;
 
-status.textContent="एकूण दुकानदार: "+filtered.length;
+ const q=search.value.trim().toLowerCase();
+ const selected=filter.value;
 
-for(const s of filtered){
-const card=document.createElement("div");
-card.className="card";
+ const filtered=shopkeepers.filter(s=>{
 
-const heading=document.createElement("h3");
-heading.textContent=s.shopName||s.name||"दुकानदार";
-card.appendChild(heading);
+  const values=[
+   s.name,s.shopName,s.mobile,s.village,
+   s.businessType,s.taluka,s.district,s.email
+  ];
 
-const details=[
-["दुकानदाराचे नाव",s.name],
-["दुकानाचे नाव",s.shopName],
-["मोबाईल",s.mobile],
-["व्यवसाय प्रकार",s.businessType],
-["गाव",s.village],
-["तालुका",s.taluka],
-["जिल्हा",s.district],
-["पत्ता",s.address],
-["ई-मेल",s.email],
-["मंजुरी स्थिती",s.approval],
-["सदस्यत्व स्थिती",s.membership],
-["नियोजित फी","₹149 / 1 महिना"]
-];
+  const matchesSearch=values.some(v=>
+   String(v??"").toLowerCase().includes(q)
+  );
 
-for(const [label,value] of details){
-const p=document.createElement("p");
-p.textContent=label+": "+(value??"—");
-card.appendChild(p);
-}
+  let matchesFilter=true;
 
-const actions=document.createElement("div");
-actions.className="actions";
+  if(selected==="pending")
+   matchesFilter=(s.approval||"pending")==="pending";
 
-for(const [label,value] of [
-["मंजूर करा","approved"],
-["नकार द्या","rejected"]
-]){
-const btn=document.createElement("button");
-btn.textContent=label;
-if(value==="rejected")btn.className="reject";
-btn.disabled=s.approval===value;
+  if(selected==="approved")
+   matchesFilter=s.approval==="approved";
 
-btn.onclick=async()=>{
-if(!confirm("दुकानदाराची स्थिती बदलायची आहे का?"))return;
+  if(selected==="rejected")
+   matchesFilter=s.approval==="rejected";
 
-btn.disabled=true;
-try{
-await updateDoc(doc(db,"shopkeepers",s.id),{
-approval:value
-});
-s.approval=value;
-render();
-}catch(e){
-alert("बदल झाला नाही: "+e.message);
-btn.disabled=false;
-}
-};
+  if(selected==="active")
+   matchesFilter=s.membership==="active";
 
-actions.appendChild(btn);
-}
+  if(selected==="expired")
+   matchesFilter=s.membership==="expired";
 
-card.appendChild(actions);
-list.appendChild(card);
-}
+  return matchesSearch&&matchesFilter;
+ });
+
+ list.replaceChildren();
+
+ status.textContent="दिसणारे दुकानदार: "+filtered.length;
+
+ if(filtered.length===0){
+  const empty=document.createElement("div");
+  empty.className="empty";
+  empty.textContent="या शोधात दुकानदार सापडले नाहीत.";
+  list.appendChild(empty);
+  return;
+ }
+
+ for(const s of filtered){
+
+  const card=document.createElement("div");
+  card.className="card";
+
+  const heading=document.createElement("h3");
+  heading.textContent="🏪 "+(s.shopName||s.name||"दुकानदार");
+  card.appendChild(heading);
+
+  const approval=s.approval||"pending";
+  const membership=s.membership||"pending";
+
+  const statusRow=document.createElement("div");
+  statusRow.appendChild(
+   badge(
+    approval==="approved"?"मंजूर":
+    approval==="rejected"?"नाकारलेले":"प्रलंबित",
+    approval
+   )
+  );
+
+  statusRow.appendChild(
+   badge(
+    membership==="active"?"सदस्यत्व सक्रिय":
+    membership==="expired"?"मुदत संपली":"सदस्यत्व प्रलंबित",
+    membership
+   )
+  );
+
+  card.appendChild(statusRow);
+
+  const details=document.createElement("div");
+  details.className="details";
+
+  const fields=[
+   ["दुकानदाराचे नाव",s.name],
+   ["दुकानाचे नाव",s.shopName],
+   ["मोबाईल",s.mobile],
+   ["ई-मेल",s.email],
+   ["व्यवसाय प्रकार",s.businessType],
+   ["गाव",s.village],
+   ["तालुका",s.taluka],
+   ["जिल्हा",s.district],
+   ["पत्ता",s.address],
+   ["नियोजित फी","₹"+(s.plannedFee??149)+" / महिना"],
+   ["सदस्यत्व सुरू",dateText(s.membershipStart)],
+   ["सदस्यत्व समाप्त",dateText(s.membershipEnd)],
+   ["नोंदणी तारीख",dateText(s.createdAt)]
+  ];
+
+  for(const [label,value] of fields){
+   const div=document.createElement("div");
+   div.className="detail";
+
+   const b=document.createElement("b");
+   b.textContent=label;
+
+   const span=document.createElement("span");
+   span.textContent=value??"—";
+
+   div.append(b,span);
+   details.appendChild(div);
+  }
+
+  card.appendChild(details);
+
+  const actions=document.createElement("div");
+  actions.className="actions";
+
+  if(approval!=="approved"){
+   const approveBtn=document.createElement("button");
+   approveBtn.className="approve";
+   approveBtn.textContent="✓ मंजूर करा";
+
+   approveBtn.onclick=async()=>{
+    if(!confirm("या दुकानदाराची नोंदणी मंजूर करायची आहे का?"))return;
+
+    approveBtn.disabled=true;
+
+    try{
+     await updateDoc(doc(db,"shopkeepers",s.id),{
+      approval:"approved"
+     });
+
+     s.approval="approved";
+     render();
+     alert("दुकानदाराची नोंदणी मंजूर झाली.");
+
+    }catch(e){
+     console.error(e);
+     alert("बदल झाला नाही: "+e.message);
+     approveBtn.disabled=false;
+    }
+   };
+
+   actions.appendChild(approveBtn);
+  }
+
+  if(approval!=="rejected"){
+   const rejectBtn=document.createElement("button");
+   rejectBtn.className="reject";
+   rejectBtn.textContent="✕ नकार द्या";
+
+   rejectBtn.onclick=async()=>{
+    if(!confirm("या दुकानदाराची नोंदणी नाकारायची आहे का?"))return;
+
+    rejectBtn.disabled=true;
+
+    try{
+     await updateDoc(doc(db,"shopkeepers",s.id),{
+      approval:"rejected"
+     });
+
+     s.approval="rejected";
+     render();
+     alert("दुकानदाराची नोंदणी नाकारली.");
+
+    }catch(e){
+     console.error(e);
+     alert("बदल झाला नाही: "+e.message);
+     rejectBtn.disabled=false;
+    }
+   };
+
+   actions.appendChild(rejectBtn);
+  }
+
+  const membershipBtn=document.createElement("button");
+  membershipBtn.className="neutral";
+  membershipBtn.textContent="💳 सदस्यत्व व्यवस्थापन";
+
+  membershipBtn.onclick=()=>{
+   location.href="admin-membership.html";
+  };
+
+  actions.appendChild(membershipBtn);
+
+  card.appendChild(actions);
+  list.appendChild(card);
+ }
 }
 
 search.addEventListener("input",render);
+filter.addEventListener("change",render);
 
 onAuthStateChanged(auth,async user=>{
-if(!user){
-location.href="admin-login.html";
-return;
-}
 
-try{
-const admin=await getDoc(doc(db,"admins",user.uid));
+ if(!user){
+  location.replace("admin-login.html");
+  return;
+ }
 
-if(!admin.exists()||admin.data().active!==true){
-status.textContent="Admin परवानगी नाही.";
-return;
-}
+ try{
 
-const snap=await getDocs(collection(db,"shopkeepers"));
-shopkeepers=snap.docs.map(d=>({...d.data(),id:d.id}));
-render();
+  const adminSnap=await getDoc(doc(db,"admins",user.uid));
 
-}catch(e){
-status.textContent="Error: "+e.message;
-}
+  if(!adminSnap.exists()||adminSnap.data().active!==true){
+   status.textContent="Admin परवानगी नाही.";
+   return;
+  }
+
+  const snap=await getDocs(collection(db,"shopkeepers"));
+
+  shopkeepers=snap.docs.map(d=>({
+   ...d.data(),
+   id:d.id
+  }));
+
+  adminReady=true;
+  updateSummary();
+  render();
+
+ }catch(e){
+  console.error(e);
+  status.textContent="माहिती लोड झाली नाही: "+e.message;
+ }
+
 });
+
 </script>
+
 </body>
 </html>
