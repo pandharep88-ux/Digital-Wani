@@ -19,6 +19,7 @@ button,.linkbtn{border:0;border-radius:8px;padding:10px 14px;font-weight:bold;cu
 .primary{background:#075985;color:white}
 .green{background:#15803d;color:white}
 .grey{background:#e2e8f0;color:#172554}
+button:disabled{opacity:.5;cursor:not-allowed}
 .row{display:flex;justify-content:space-between;gap:10px;padding:7px 0;border-bottom:1px solid #e2e8f0}
 .expense{border:1px solid #cbd5e1;border-radius:12px;padding:14px;margin:12px 0}
 .expense h3{margin:0 0 8px;color:#075985}
@@ -78,7 +79,7 @@ button,.linkbtn{border:0;border-radius:8px;padding:10px 14px;font-weight:bold;cu
 <option value="Bank">Bank</option>
 </select>
 
-<button class="primary" id="saveBtn">खर्च सेव्ह करा</button>
+<button class="primary" id="saveBtn" disabled>खर्च सेव्ह करा</button>
 </div>
 
 <div class="card">
@@ -103,7 +104,7 @@ button,.linkbtn{border:0;border-radius:8px;padding:10px 14px;font-weight:bold;cu
 
 <button class="grey" id="clearBtn">फिल्टर साफ करा</button>
 
-<div id="status">खर्च लोड होत आहे...</div>
+<div id="status">दुकानदाराची माहिती तपासत आहे...</div>
 <div id="expenseList"></div>
 <button class="green no-print" id="printBtn">🖨️ खर्च प्रिंट करा</button>
 </div>
@@ -127,13 +128,24 @@ import {
 const $=id=>document.getElementById(id);
 let currentUser=null;
 let allExpenses=[];
+let accessGranted=false;
+
+function isMembershipExpired(endDate){
+ if(!endDate || typeof endDate.toDate!=="function") return true;
+ return endDate.toDate().getTime()<Date.now();
+}
 
 const today=new Date();
-$("date").value=[
- today.getFullYear(),
- String(today.getMonth()+1).padStart(2,"0"),
- String(today.getDate()).padStart(2,"0")
-].join("-");
+
+function todayString(){
+ return [
+  today.getFullYear(),
+  String(today.getMonth()+1).padStart(2,"0"),
+  String(today.getDate()).padStart(2,"0")
+ ].join("-");
+}
+
+$("date").value=todayString();
 
 $("monthFilter").value=today.getFullYear()+"-"+
  String(today.getMonth()+1).padStart(2,"0");
@@ -226,7 +238,6 @@ async function loadExpenses(){
   const snap=await getDocs(q);
   allExpenses=snap.docs.map(d=>({id:d.id,...d.data()}));
 
-  $("status").textContent="एकूण "+allExpenses.length+" खर्च नोंदी मिळाल्या.";
   render();
 
  }catch(error){
@@ -236,6 +247,11 @@ async function loadExpenses(){
 }
 
 $("saveBtn").addEventListener("click",async()=>{
+ if(!accessGranted||!currentUser){
+  alert("खर्च नोंदवण्याची परवानगी नाही.");
+  return;
+ }
+
  const category=$("category").value;
  const amount=Number($("amount").value);
  const date=$("date").value;
@@ -263,11 +279,7 @@ $("saveBtn").addEventListener("click",async()=>{
 
   $("amount").value="";
   $("details").value="";
-  $("date").value=[
-   today.getFullYear(),
-   String(today.getMonth()+1).padStart(2,"0"),
-   String(today.getDate()).padStart(2,"0")
-  ].join("-");
+  $("date").value=todayString();
 
   alert("खर्चाची नोंद सेव्ह झाली.");
   await loadExpenses();
@@ -276,7 +288,7 @@ $("saveBtn").addEventListener("click",async()=>{
   console.error(error);
   alert("खर्च सेव्ह झाला नाही. Firestore Rules तपासणे आवश्यक आहे.");
  }finally{
-  $("saveBtn").disabled=false;
+  $("saveBtn").disabled=!accessGranted;
  }
 });
 
@@ -294,6 +306,9 @@ $("clearBtn").addEventListener("click",()=>{
 $("printBtn").addEventListener("click",()=>window.print());
 
 onAuthStateChanged(auth,async user=>{
+ accessGranted=false;
+ $("saveBtn").disabled=true;
+
  if(!user){
   location.replace("shopkeeper-login.html");
   return;
@@ -311,10 +326,26 @@ onAuthStateChanged(auth,async user=>{
 
   const data=profile.data();
 
-  if(data.approval!=="approved"||data.membership!=="active"){
-   $("status").textContent="Admin मंजुरी आणि सक्रिय सदस्यत्व आवश्यक आहे.";
+  if(data.role!=="shopkeeper"){
+   $("status").textContent="दुकानदार खाते आवश्यक आहे.";
+   location.replace("shopkeeper-login.html");
    return;
   }
+
+  if(data.approval!=="approved"){
+   $("status").textContent="Admin मंजुरी आवश्यक आहे.";
+   location.replace("shopkeeper-login.html");
+   return;
+  }
+
+  if(data.membership!=="active"||isMembershipExpired(data.membershipEnd)){
+   $("status").textContent="सदस्यत्वाची मुदत संपली आहे किंवा सदस्यत्व सक्रिय नाही.";
+   location.replace("shopkeeper-login.html");
+   return;
+  }
+
+  accessGranted=true;
+  $("saveBtn").disabled=false;
 
   await loadExpenses();
 
