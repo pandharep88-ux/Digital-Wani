@@ -16,6 +16,7 @@ header h2{margin:0}
 input,select{width:100%;padding:12px;border:1px solid #cbd5e1;border-radius:8px;margin:6px 0 12px;font-size:15px}
 label{font-weight:bold;font-size:14px}
 button,.linkbtn{border:0;border-radius:8px;padding:10px 14px;font-weight:bold;cursor:pointer;text-decoration:none;display:inline-block;margin:3px}
+button:disabled{opacity:.6;cursor:not-allowed}
 .primary{background:#075985;color:white}
 .green{background:#15803d;color:white}
 .red{background:#dc2626;color:white}
@@ -102,7 +103,9 @@ button,.linkbtn{border:0;border-radius:8px;padding:10px 14px;font-weight:bold;cu
 <script type="module">
 import {auth,db} from "./firebase-config.js";
 
-import {onAuthStateChanged} from "https://www.gstatic.com/firebasejs/11.6.0/firebase-auth.js";
+import {
+ onAuthStateChanged
+} from "https://www.gstatic.com/firebasejs/11.6.0/firebase-auth.js";
 
 import {
  collection,doc,addDoc,getDocs,getDoc,query,where,
@@ -112,6 +115,7 @@ import {
 const $=id=>document.getElementById(id);
 let currentUser=null;
 let stockItems=[];
+let accessAllowed=false;
 
 function money(value){
  return "₹"+Number(value||0).toFixed(2);
@@ -121,7 +125,27 @@ function showStatus(message){
  $("status").textContent=message;
 }
 
+function isMembershipExpired(endDate){
+ if(!endDate || typeof endDate.toDate!=="function") return true;
+ return endDate.toDate().getTime()<Date.now();
+}
+
+async function checkMembership(user){
+ const profile=await getDoc(doc(db,"shopkeepers",user.uid));
+
+ if(!profile.exists()) return false;
+
+ const data=profile.data();
+
+ return data.role==="shopkeeper"
+  && data.approval==="approved"
+  && data.membership==="active"
+  && !isMembershipExpired(data.membershipEnd);
+}
+
 async function loadStock(){
+ if(!accessAllowed)return;
+
  try{
   const q=query(
    collection(db,"shopkeeperStock"),
@@ -129,6 +153,7 @@ async function loadStock(){
   );
 
   const snap=await getDocs(q);
+
   stockItems=snap.docs.map(d=>({
    id:d.id,...d.data()
   }));
@@ -236,6 +261,8 @@ function renderStock(){
 }
 
 async function changeStock(item,direction){
+ if(!accessAllowed)return;
+
  const current=Number(item.quantity)||0;
  const message=direction===1
   ?"किती स्टॉक वाढवायचा?"
@@ -270,6 +297,8 @@ async function changeStock(item,direction){
 }
 
 async function editItem(item){
+ if(!accessAllowed)return;
+
  const buy=prompt("नवीन खरेदी दर",String(item.buyRate??0));
  if(buy===null)return;
 
@@ -302,6 +331,8 @@ async function editItem(item){
 }
 
 $("addBtn").addEventListener("click",async()=>{
+ if(!accessAllowed)return;
+
  const name=$("name").value.trim();
  const unit=$("unit").value;
  const buyRate=Number($("buyRate").value);
@@ -368,24 +399,21 @@ onAuthStateChanged(auth,async user=>{
  currentUser=user;
 
  try{
-  const profile=await getDoc(doc(db,"shopkeepers",user.uid));
+  const valid=await checkMembership(user);
 
-  if(!profile.exists()){
-   showStatus("दुकानदाराची माहिती सापडली नाही.");
+  if(!valid){
+   accessAllowed=false;
+   showStatus("Admin मंजुरी आणि वैध सक्रिय सदस्यत्व आवश्यक आहे. लॉगिन पेजवर जात आहात...");
+   location.replace("shopkeeper-login.html");
    return;
   }
 
-  const data=profile.data();
-
-  if(data.approval!=="approved"||data.membership!=="active"){
-   showStatus("Admin मंजुरी आणि सक्रिय सदस्यत्व आवश्यक आहे.");
-   return;
-  }
-
+  accessAllowed=true;
   await loadStock();
 
  }catch(error){
   console.error(error);
+  accessAllowed=false;
   showStatus("माहिती मिळवताना अडचण आली.");
  }
 });
