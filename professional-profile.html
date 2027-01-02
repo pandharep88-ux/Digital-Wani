@@ -1,0 +1,164 @@
+<!DOCTYPE html>
+<html lang="mr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>व्यावसायिक प्रोफाइल | Digital Wani</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;font-family:Arial,sans-serif;background:#eff6ff;color:#172554}
+header{background:linear-gradient(135deg,#1e3a8a,#2563eb);color:white;text-align:center;padding:22px}
+main{max-width:700px;margin:auto;padding:16px}
+.card{background:white;border-radius:16px;padding:20px;margin:15px 0;box-shadow:0 3px 12px #0001}
+h2,h3{margin-top:0}
+.info{padding:12px 0;border-bottom:1px solid #e2e8f0;overflow-wrap:anywhere}
+.label{font-weight:bold;color:#1e40af}
+button,.back{display:inline-block;background:#2563eb;color:white;border:0;border-radius:8px;padding:12px 16px;cursor:pointer;text-decoration:none;margin:5px}
+.logout{background:#dc2626}
+#status{padding:12px;background:#dbeafe;border-radius:8px}
+</style>
+</head>
+<body>
+
+<header>
+<h2>🛠️ व्यावसायिक प्रोफाइल</h2>
+<div>Digital Wani | व्यावसायिक विभाग</div>
+</header>
+
+<main>
+
+<a class="back" href="professional-dashboard.html">
+← Dashboard
+</a>
+
+<div id="status">माहिती लोड होत आहे...</div>
+
+<div class="card" id="profileCard" hidden>
+<h3>👤 वैयक्तिक माहिती</h3>
+<div id="personal"></div>
+</div>
+
+<div class="card" id="businessCard" hidden>
+<h3>💼 व्यवसायाची माहिती</h3>
+<div id="business"></div>
+</div>
+
+<div class="card" id="membershipCard" hidden>
+<h3>💳 सदस्यत्व माहिती</h3>
+<div id="membership"></div>
+</div>
+
+<button class="logout" id="logoutBtn">Logout</button>
+
+</main>
+
+<script type="module">
+import {auth,db} from "./firebase-config.js";
+
+import {
+onAuthStateChanged,signOut
+} from "https://www.gstatic.com/firebasejs/11.6.0/firebase-auth.js";
+
+import {
+doc,getDoc
+} from "https://www.gstatic.com/firebasejs/11.6.0/firebase-firestore.js";
+
+const $=id=>document.getElementById(id);
+
+function addInfo(container,label,value){
+const div=document.createElement("div");
+div.className="info";
+
+const title=document.createElement("span");
+title.className="label";
+title.textContent=label+": ";
+
+div.appendChild(title);
+div.appendChild(document.createTextNode(String(value??"—")));
+
+$(container).appendChild(div);
+}
+
+function dateText(value){
+if(!value)return "—";
+if(value.toDate)return value.toDate().toLocaleDateString("mr-IN");
+return String(value);
+}
+
+function approvalText(value){
+return {
+pending:"प्रलंबित",
+approved:"मंजूर",
+rejected:"नाकारले"
+}[value]||"—";
+}
+
+function membershipText(value){
+return {
+pending:"प्रलंबित",
+active:"सक्रिय",
+expired:"मुदत संपली"
+}[value]||"—";
+}
+
+onAuthStateChanged(auth,async user=>{
+if(!user){
+location.href="professional-login.html";
+return;
+}
+
+try{
+const snap=await getDoc(
+doc(db,"professionals",user.uid)
+);
+
+if(!snap.exists()||snap.data().role!=="professional"){
+$("status").textContent="व्यावसायिक खाते सापडले नाही.";
+return;
+}
+
+const p=snap.data();
+
+addInfo("personal","पूर्ण नाव",p.name);
+addInfo("personal","मोबाईल",p.mobile);
+addInfo("personal","ई-मेल",p.email);
+addInfo("personal","गाव",p.village);
+addInfo("personal","तालुका",p.taluka);
+addInfo("personal","जिल्हा",p.district);
+addInfo("personal","पत्ता",p.address);
+
+addInfo("business","व्यवसायाचे नाव",p.businessName);
+addInfo("business","व्यवसाय प्रकार",p.profession);
+addInfo("business","अनुभव",p.experience+" वर्षे");
+
+addInfo("membership","Admin मंजुरी",approvalText(p.approval));
+addInfo("membership","सदस्यत्व",membershipText(p.membership));
+addInfo("membership","नियोजित फी","₹149");
+addInfo("membership","कालावधी","3 महिने");
+addInfo("membership","सुरुवात",dateText(p.membershipStart));
+addInfo("membership","मुदत समाप्ती",dateText(p.membershipEnd));
+
+$("profileCard").hidden=false;
+$("businessCard").hidden=false;
+$("membershipCard").hidden=false;
+
+$("status").textContent="प्रोफाइल माहिती";
+
+}catch(error){
+console.error(error);
+$("status").textContent="माहिती लोड झाली नाही.";
+}
+});
+
+$("logoutBtn").addEventListener("click",async()=>{
+try{
+await signOut(auth);
+location.href="professional-login.html";
+}catch(error){
+$("status").textContent="Logout करता आले नाही.";
+}
+});
+</script>
+
+</body>
+</html>
