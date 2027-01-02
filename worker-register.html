@@ -16,9 +16,9 @@ label{display:block;font-weight:bold;margin:14px 0 6px}
 input,select,textarea,button{font:inherit;width:100%;padding:12px;border-radius:8px}
 input,select,textarea{border:1px solid #aaa}
 button{background:#15803d;color:white;border:0;margin-top:16px;cursor:pointer}
-button:disabled{opacity:.6}
+button:disabled{opacity:.6;cursor:not-allowed}
 .fee{background:#dcfce7;padding:14px;text-align:center;border-radius:10px}
-#message{margin-top:14px;text-align:center;overflow-wrap:anywhere}
+#message{margin-top:14px;text-align:center;overflow-wrap:anywhere;line-height:1.6}
 </style>
 </head>
 <body>
@@ -32,13 +32,19 @@ button:disabled{opacity:.6}
 <form id="workerForm">
 <h2>मजूर नोंदणी</h2>
 
-<div class="fee">नियोजित सदस्यत्व फी ₹149 / 3 महिने</div>
+<div class="fee">
+नियोजित सदस्यत्व फी ₹149 / 3 महिने
+<br>
+<small>नोंदणी केल्यानंतर Admin मंजुरी आवश्यक आहे.</small>
+</div>
 
 <label for="name">पूर्ण नाव</label>
-<input id="name" required>
+<input id="name" maxlength="100" autocomplete="name" required>
 
 <label for="mobile">मोबाईल नंबर</label>
-<input id="mobile" type="tel" inputmode="numeric" pattern="[0-9]{10}" maxlength="10" required>
+<input id="mobile" type="tel" inputmode="numeric"
+pattern="[0-9]{10}" maxlength="10"
+autocomplete="tel" required>
 
 <label for="workType">कामाचा प्रकार</label>
 <select id="workType" required>
@@ -57,31 +63,35 @@ button:disabled{opacity:.6}
 </select>
 
 <label for="experience">अनुभव (वर्षे)</label>
-<input id="experience" type="number" min="0" step="1" required>
+<input id="experience" type="number" min="0" max="100"
+step="1" required>
 
 <label for="dailyWage">अपेक्षित रोजंदारी (₹)</label>
-<input id="dailyWage" type="number" min="0" step="1" required>
+<input id="dailyWage" type="number" min="0"
+max="1000000" step="1" required>
 
 <label for="village">गाव</label>
-<input id="village" required>
+<input id="village" maxlength="100" required>
 
 <label for="taluka">तालुका</label>
-<input id="taluka" value="वणी" required>
+<input id="taluka" value="वणी" maxlength="100" required>
 
 <label for="district">जिल्हा</label>
-<input id="district" value="यवतमाळ" required>
+<input id="district" value="यवतमाळ" maxlength="100" required>
 
 <label for="address">पूर्ण पत्ता</label>
-<textarea id="address" rows="3" required></textarea>
+<textarea id="address" rows="3" maxlength="500" required></textarea>
 
 <label for="email">ई-मेल</label>
-<input id="email" type="email" autocomplete="email" required>
+<input id="email" type="email" maxlength="150"
+autocomplete="email" required>
 
 <label for="password">पासवर्ड</label>
-<input id="password" type="password" minlength="6" autocomplete="new-password" required>
+<input id="password" type="password" minlength="6"
+autocomplete="new-password" required>
 
 <button type="submit" id="submitBtn">मजूर नोंदणी करा</button>
-<div id="message" role="status"></div>
+<div id="message" role="status" aria-live="polite"></div>
 </form>
 </main>
 
@@ -89,98 +99,159 @@ button:disabled{opacity:.6}
 import {auth,db} from "./firebase-config.js";
 
 import {
-createUserWithEmailAndPassword,
-signOut
+ createUserWithEmailAndPassword,
+ signOut,
+ deleteUser
 } from "https://www.gstatic.com/firebasejs/11.6.0/firebase-auth.js";
 
 import {
-doc,setDoc,serverTimestamp
+ doc,setDoc,serverTimestamp
 } from "https://www.gstatic.com/firebasejs/11.6.0/firebase-firestore.js";
 
 const form=document.getElementById("workerForm");
 const btn=document.getElementById("submitBtn");
 const message=document.getElementById("message");
+
 const val=id=>document.getElementById(id).value.trim();
 
-let newUser=null;
+let processing=false;
 let saved=false;
 
+function showMessage(text,color="red"){
+ message.style.color=color;
+ message.textContent=text;
+}
+
 form.addEventListener("submit",async e=>{
-e.preventDefault();
+ e.preventDefault();
 
-if(!form.reportValidity())return;
-if(saved)return;
+ if(!form.reportValidity())return;
+ if(processing||saved)return;
 
-const mobile=val("mobile");
-const experience=Number(val("experience"));
-const dailyWage=Number(val("dailyWage"));
+ const name=val("name");
+ const mobile=val("mobile");
+ const workType=val("workType");
+ const experience=Number(val("experience"));
+ const dailyWage=Number(val("dailyWage"));
+ const village=val("village");
+ const taluka=val("taluka");
+ const district=val("district");
+ const address=val("address");
+ const email=val("email").toLowerCase();
+ const password=val("password");
 
-if(!/^[0-9]{10}$/.test(mobile)){
-message.textContent="कृपया 10 अंकी मोबाईल नंबर टाका.";
-return;
-}
+ if(!/^[0-9]{10}$/.test(mobile)){
+  showMessage("कृपया 10 अंकी मोबाईल नंबर टाका.");
+  return;
+ }
 
-if(!Number.isFinite(experience)||experience<0||
-!Number.isInteger(experience)){
-message.textContent="योग्य अनुभव भरा.";
-return;
-}
+ if(!Number.isFinite(experience)||
+    !Number.isInteger(experience)||
+    experience<0||experience>100){
+  showMessage("योग्य अनुभव भरा.");
+  return;
+ }
 
-if(!Number.isFinite(dailyWage)||dailyWage<0){
-message.textContent="योग्य रोजंदारी भरा.";
-return;
-}
+ if(!Number.isFinite(dailyWage)||
+    dailyWage<0||dailyWage>1000000){
+  showMessage("योग्य रोजंदारी भरा.");
+  return;
+ }
 
-btn.disabled=true;
-message.style.color="#15803d";
-message.textContent="नोंदणी सुरू आहे...";
+ if(!name||!workType||!village||!taluka||
+    !district||!address||!email){
+  showMessage("सर्व आवश्यक माहिती भरा.");
+  return;
+ }
 
-try{
-const result=await createUserWithEmailAndPassword(
-auth,val("email"),val("password")
-);
+ processing=true;
+ btn.disabled=true;
+ showMessage("नोंदणी सुरू आहे...","green");
 
-newUser=result.user;
+ let newUser=null;
+ let profileSaved=false;
 
-await setDoc(doc(db,"workers",newUser.uid),{
-name:val("name"),
-mobile,
-workType:val("workType"),
-experience,
-dailyWage,
-village:val("village"),
-taluka:val("taluka"),
-district:val("district"),
-address:val("address"),
-email:newUser.email,
-role:"worker",
-approval:"pending",
-membership:"pending",
-plannedFee:149,
-durationMonths:3,
-createdAt:serverTimestamp()
-});
+ try{
+  const result=await createUserWithEmailAndPassword(
+   auth,email,password
+  );
 
-saved=true;
+  newUser=result.user;
 
-message.style.color="green";
-message.textContent="मजूर नोंदणी यशस्वी झाली! Admin मंजुरी बाकी आहे.";
+  await setDoc(doc(db,"workers",newUser.uid),{
+   name:name,
+   mobile:mobile,
+   workType:workType,
+   experience:experience,
+   dailyWage:dailyWage,
+   village:village,
+   taluka:taluka,
+   district:district,
+   address:address,
+   email:newUser.email,
+   role:"worker",
+   approval:"pending",
+   membership:"pending",
+   plannedFee:149,
+   durationMonths:3,
+   createdAt:serverTimestamp()
+  });
 
-form.querySelectorAll("input,select,textarea,button")
-.forEach(el=>el.disabled=true);
+  profileSaved=true;
+  saved=true;
 
-try{
-await signOut(auth);
-}catch(error){
-console.error("Sign out error:",error);
-}
+  showMessage(
+   "मजूर नोंदणी यशस्वी झाली! Admin मंजुरी बाकी आहे. तुमचे खाते तपासल्यानंतर सदस्यत्व सक्रिय केले जाईल.",
+   "green"
+  );
 
-}catch(error){
-console.error(error);
-message.style.color="red";
-message.textContent="नोंदणी पूर्ण झाली नाही: "+error.message;
-btn.disabled=false;
-}
+  form.querySelectorAll("input,select,textarea,button")
+   .forEach(el=>el.disabled=true);
+
+  try{
+   await signOut(auth);
+  }catch(error){
+   console.error("Logout error:",error);
+  }
+
+ }catch(error){
+  console.error(error);
+
+  if(newUser&&!profileSaved){
+   try{
+    await deleteUser(newUser);
+   }catch(deleteError){
+    console.error("Account cleanup error:",deleteError);
+   }
+
+   try{
+    await signOut(auth);
+   }catch(signOutError){
+    console.error(signOutError);
+   }
+  }
+
+  let errorMessage="नोंदणी पूर्ण झाली नाही.";
+
+  if(error.code==="auth/email-already-in-use"){
+   errorMessage="हा ई-मेल आधीच नोंदणीकृत आहे. दुसरा ई-मेल वापरा.";
+  }else if(error.code==="auth/weak-password"){
+   errorMessage="पासवर्ड किमान 6 अक्षरांचा असावा.";
+  }else if(error.code==="auth/invalid-email"){
+   errorMessage="योग्य ई-मेल पत्ता टाका.";
+  }else if(error.code==="auth/network-request-failed"){
+   errorMessage="इंटरनेट कनेक्शन तपासा.";
+  }else if(newUser&&!profileSaved){
+   errorMessage="प्रोफाइल सेव्ह झाली नाही. पुन्हा प्रयत्न करण्यापूर्वी Admin कडून खाते तपासून घ्या.";
+  }else{
+   errorMessage+=" "+(error.message||"कृपया पुन्हा प्रयत्न करा.");
+  }
+
+  showMessage(errorMessage);
+ }finally{
+  processing=false;
+  if(!saved)btn.disabled=false;
+ }
 });
 </script>
 
