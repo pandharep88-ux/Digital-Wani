@@ -4,23 +4,78 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#15803d">
 <title>मजूर नोंदणी | Digital Wani</title>
+
 <style>
 *{box-sizing:border-box}
-body{margin:0;font-family:Arial,sans-serif;background:#f0fdf4;color:#17452b}
-header{background:#15803d;color:white;text-align:center;padding:22px}
+body{
+ margin:0;
+ font-family:Arial,sans-serif;
+ background:#f0fdf4;
+ color:#17452b
+}
+header{
+ background:linear-gradient(135deg,#166534,#15803d);
+ color:white;
+ text-align:center;
+ padding:22px
+}
+header h1{margin:0 0 8px}
 main{max-width:600px;margin:auto;padding:16px}
-form{background:white;padding:22px;border-radius:16px;box-shadow:0 4px 18px #0002}
+form{
+ background:white;
+ padding:22px;
+ border-radius:16px;
+ box-shadow:0 4px 18px #0002
+}
 h2{text-align:center;color:#15803d}
-label{display:block;font-weight:bold;margin:14px 0 6px}
-input,select,textarea,button{font:inherit;width:100%;padding:12px;border-radius:8px}
+label{
+ display:block;
+ font-weight:bold;
+ margin:14px 0 6px
+}
+input,select,textarea,button{
+ font:inherit;
+ width:100%;
+ padding:12px;
+ border-radius:8px
+}
 input,select,textarea{border:1px solid #aaa}
-button{background:#15803d;color:white;border:0;margin-top:16px;cursor:pointer}
+input:focus,select:focus,textarea:focus{
+ outline:2px solid #86efac;
+ border-color:#15803d
+}
+button{
+ background:#15803d;
+ color:white;
+ border:0;
+ margin-top:16px;
+ cursor:pointer;
+ font-weight:bold
+}
 button:disabled{opacity:.6;cursor:not-allowed}
-.fee{background:#dcfce7;padding:14px;text-align:center;border-radius:10px}
-#message{margin-top:14px;text-align:center;overflow-wrap:anywhere;line-height:1.6}
+.fee{
+ background:#dcfce7;
+ padding:14px;
+ text-align:center;
+ border-radius:10px;
+ line-height:1.7
+}
+#message{
+ margin-top:14px;
+ text-align:center;
+ overflow-wrap:anywhere;
+ line-height:1.6
+}
+.note{
+ font-size:13px;
+ color:#64748b;
+ margin-top:5px
+}
 </style>
 </head>
+
 <body>
 
 <header>
@@ -30,12 +85,15 @@ button:disabled{opacity:.6;cursor:not-allowed}
 
 <main>
 <form id="workerForm">
+
 <h2>मजूर नोंदणी</h2>
 
 <div class="fee">
-नियोजित सदस्यत्व फी ₹149 / 3 महिने
+<strong>नियोजित सदस्यत्व फी ₹149 / 3 महिने</strong>
 <br>
 <small>नोंदणी केल्यानंतर Admin मंजुरी आवश्यक आहे.</small>
+<br>
+<small>प्रत्यक्ष फी मिळाल्यानंतरच सदस्यत्व सक्रिय होईल.</small>
 </div>
 
 <label for="name">पूर्ण नाव</label>
@@ -89,9 +147,12 @@ autocomplete="email" required>
 <label for="password">पासवर्ड</label>
 <input id="password" type="password" minlength="6"
 autocomplete="new-password" required>
+<div class="note">पासवर्ड किमान 6 अक्षरांचा असावा.</div>
 
 <button type="submit" id="submitBtn">मजूर नोंदणी करा</button>
+
 <div id="message" role="status" aria-live="polite"></div>
+
 </form>
 </main>
 
@@ -100,8 +161,7 @@ import {auth,db} from "./firebase-config.js";
 
 import {
  createUserWithEmailAndPassword,
- signOut,
- deleteUser
+ signOut
 } from "https://www.gstatic.com/firebasejs/11.6.0/firebase-auth.js";
 
 import {
@@ -145,8 +205,7 @@ form.addEventListener("submit",async e=>{
   return;
  }
 
- if(!Number.isFinite(experience)||
-    !Number.isInteger(experience)||
+ if(!Number.isInteger(experience)||
     experience<0||experience>100){
   showMessage("योग्य अनुभव भरा.");
   return;
@@ -164,12 +223,16 @@ form.addEventListener("submit",async e=>{
   return;
  }
 
+ if(password.length<6){
+  showMessage("पासवर्ड किमान 6 अक्षरांचा असावा.");
+  return;
+ }
+
  processing=true;
  btn.disabled=true;
  showMessage("नोंदणी सुरू आहे...","green");
 
  let newUser=null;
- let profileSaved=false;
 
  try{
   const result=await createUserWithEmailAndPassword(
@@ -197,11 +260,10 @@ form.addEventListener("submit",async e=>{
    createdAt:serverTimestamp()
   });
 
-  profileSaved=true;
   saved=true;
 
   showMessage(
-   "मजूर नोंदणी यशस्वी झाली! Admin मंजुरी बाकी आहे. तुमचे खाते तपासल्यानंतर सदस्यत्व सक्रिय केले जाईल.",
+   "मजूर नोंदणी यशस्वी झाली! Admin मंजुरी बाकी आहे. ₹149 / 3 महिन्यांचे सदस्यत्व Admin कडून फी मिळाल्यानंतर सक्रिय केले जाईल.",
    "green"
   );
 
@@ -210,26 +272,12 @@ form.addEventListener("submit",async e=>{
 
   try{
    await signOut(auth);
-  }catch(error){
-   console.error("Logout error:",error);
+  }catch(logoutError){
+   console.error("Logout error:",logoutError);
   }
 
  }catch(error){
   console.error(error);
-
-  if(newUser&&!profileSaved){
-   try{
-    await deleteUser(newUser);
-   }catch(deleteError){
-    console.error("Account cleanup error:",deleteError);
-   }
-
-   try{
-    await signOut(auth);
-   }catch(signOutError){
-    console.error(signOutError);
-   }
-  }
 
   let errorMessage="नोंदणी पूर्ण झाली नाही.";
 
@@ -241,16 +289,21 @@ form.addEventListener("submit",async e=>{
    errorMessage="योग्य ई-मेल पत्ता टाका.";
   }else if(error.code==="auth/network-request-failed"){
    errorMessage="इंटरनेट कनेक्शन तपासा.";
-  }else if(newUser&&!profileSaved){
-   errorMessage="प्रोफाइल सेव्ह झाली नाही. पुन्हा प्रयत्न करण्यापूर्वी Admin कडून खाते तपासून घ्या.";
+  }else if(newUser){
+   errorMessage="खाते तयार झाले आहे; पण प्रोफाइल सेव्ह झाली नाही. पुन्हा नोंदणी करण्यापूर्वी Admin कडून खाते तपासून घ्या.";
+   btn.disabled=true;
   }else{
    errorMessage+=" "+(error.message||"कृपया पुन्हा प्रयत्न करा.");
   }
 
   showMessage(errorMessage);
+
  }finally{
   processing=false;
-  if(!saved)btn.disabled=false;
+  if(!saved&&btn.disabled===true&&
+     !(newUser)){
+   btn.disabled=false;
+  }
  }
 });
 </script>
