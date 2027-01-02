@@ -48,7 +48,7 @@ a{color:#1d4ed8;text-decoration:none}
 
 <script type="module">
 import {auth,db} from "./firebase-config.js";
-import {signInWithEmailAndPassword}
+import {signInWithEmailAndPassword,signOut}
 from "https://www.gstatic.com/firebasejs/11.6.0/firebase-auth.js";
 import {doc,getDoc}
 from "https://www.gstatic.com/firebasejs/11.6.0/firebase-firestore.js";
@@ -61,6 +61,13 @@ function showMessage(text,type){
  msg.textContent=text;
  msg.className=type;
  msg.style.display="block";
+}
+
+function isMembershipExpired(endDate){
+ if(!endDate || typeof endDate.toDate!=="function") return true;
+
+ const expiry=endDate.toDate();
+ return expiry.getTime() < Date.now();
 }
 
 form.addEventListener("submit",async e=>{
@@ -79,7 +86,7 @@ form.addEventListener("submit",async e=>{
   const profile=await getDoc(doc(db,"shopkeepers",user.uid));
 
   if(!profile.exists()){
-   await auth.signOut();
+   await signOut(auth);
    showMessage("दुकानदार प्रोफाइल सापडले नाही. नोंदणी तपासा.","error");
    return;
   }
@@ -87,20 +94,26 @@ form.addEventListener("submit",async e=>{
   const data=profile.data();
 
   if(data.role!=="shopkeeper"){
-   await auth.signOut();
+   await signOut(auth);
    showMessage("हे खाते दुकानदारासाठी नाही.","error");
    return;
   }
 
   if(data.approval!=="approved"){
-   await auth.signOut();
+   await signOut(auth);
    showMessage("आपली नोंदणी Admin कडून मंजूर झालेली नाही.","error");
    return;
   }
 
   if(data.membership!=="active"){
-   await auth.signOut();
+   await signOut(auth);
    showMessage("आपले सदस्यत्व सक्रिय नाही. कृपया Admin शी संपर्क साधा.","error");
+   return;
+  }
+
+  if(isMembershipExpired(data.membershipEnd)){
+   await signOut(auth);
+   showMessage("आपल्या सदस्यत्वाची मुदत संपली आहे. नूतनीकरणासाठी Admin शी संपर्क साधा.","error");
    return;
   }
 
@@ -110,6 +123,7 @@ form.addEventListener("submit",async e=>{
  }catch(error){
   console.error(error);
   let message="लॉगिन करता आले नाही. ईमेल आणि पासवर्ड तपासा.";
+
   if(error.code==="auth/invalid-credential"||error.code==="auth/wrong-password"||error.code==="auth/user-not-found"){
    message="ईमेल किंवा पासवर्ड चुकीचा आहे.";
   }else if(error.code==="auth/too-many-requests"){
@@ -117,6 +131,7 @@ form.addEventListener("submit",async e=>{
   }else if(error.code==="auth/network-request-failed"){
    message="इंटरनेट कनेक्शन तपासा.";
   }
+
   showMessage(message,"error");
  }finally{
   btn.disabled=false;
