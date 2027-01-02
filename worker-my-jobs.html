@@ -12,7 +12,8 @@ header{background:linear-gradient(135deg,#075985,#0284c7);color:white;padding:20
 main{max-width:850px;margin:auto;padding:15px}
 .top{display:flex;gap:10px;flex-wrap:wrap;margin:15px 0}
 button,.back{border:0;border-radius:8px;padding:11px 15px;background:#075985;color:white;cursor:pointer;text-decoration:none}
-#status{padding:12px;background:#e0f2fe;border-radius:8px;margin:12px 0}
+button:disabled{opacity:.6}
+#status{padding:12px;background:#e0f2fe;border-radius:8px;margin:12px 0;line-height:1.6}
 .card{background:white;padding:17px;border-radius:12px;margin:12px 0;box-shadow:0 2px 8px #0001}
 .card h3{margin:0 0 10px;color:#075985}
 .info{line-height:1.9;font-size:14px}
@@ -53,7 +54,11 @@ import {
 
 const statusBox=document.getElementById("status");
 const listBox=document.getElementById("applications");
+const refreshBtn=document.getElementById("refreshBtn");
+
 let currentUser=null;
+let authorized=false;
+let loading=false;
 
 function safe(value){
  return String(value??"").replace(/[&<>"']/g,ch=>({
@@ -65,10 +70,10 @@ function safe(value){
 function statusInfo(value){
  const map={
   pending:["प्रलंबित","pending"],
-  accepted:["अर्ज मंजूर","accepted"],
+  accepted:["अर्ज स्वीकारला","accepted"],
   rejected:["अर्ज नाकारला","rejected"]
  };
- return map[value] || ["स्थिती उपलब्ध नाही","pending"];
+ return map[value]||["स्थिती उपलब्ध नाही","pending"];
 }
 
 onAuthStateChanged(auth,async user=>{
@@ -77,27 +82,47 @@ onAuthStateChanged(auth,async user=>{
   return;
  }
 
+ if(loading)return;
+ loading=true;
  currentUser=user;
+ authorized=false;
 
  try{
   const profile=await getDoc(doc(db,"workers",user.uid));
 
-  if(!profile.exists() || profile.data().role!=="worker"){
+  if(!profile.exists()||profile.data().role!=="worker"){
    statusBox.textContent="मजूर खाते उपलब्ध नाही.";
+   location.href="worker-login.html";
    return;
   }
 
+  const p=profile.data();
+
+  if(p.approval!=="approved"){
+   statusBox.textContent="Admin मंजुरी मिळाल्यानंतर अर्ज पाहता येतील.";
+   return;
+  }
+
+  if(p.membership!=="active"){
+   statusBox.textContent="अर्ज पाहण्यासाठी सदस्यत्व Active असणे आवश्यक आहे.";
+   return;
+  }
+
+  authorized=true;
   await loadApplications();
 
  }catch(error){
   console.error(error);
-  statusBox.textContent="माहिती लोड झाली नाही.";
+  statusBox.textContent="माहिती लोड झाली नाही. कृपया पुन्हा प्रयत्न करा.";
+ }finally{
+  loading=false;
  }
 });
 
 async function loadApplications(){
- if(!currentUser)return;
+ if(!currentUser||!authorized)return;
 
+ refreshBtn.disabled=true;
  statusBox.textContent="आपले अर्ज शोधत आहोत...";
  listBox.innerHTML="";
 
@@ -129,6 +154,7 @@ async function loadApplications(){
 
   items.forEach(item=>{
    const [label,css]=statusInfo(item.status);
+
    const date=item.appliedAt?.toDate
     ?item.appliedAt.toDate().toLocaleDateString("mr-IN")
     :"—";
@@ -152,13 +178,17 @@ async function loadApplications(){
 
  }catch(error){
   console.error(error);
+
   statusBox.textContent=error.code==="permission-denied"
-   ?"अर्ज पाहण्याची परवानगी नाही. Rules शेवटी जोडू."
+   ?"अर्ज पाहण्याची परवानगी नाही. Firestore Rules तपासणे आवश्यक आहे."
    :"अर्ज लोड झाले नाहीत. पुन्हा प्रयत्न करा.";
+
+ }finally{
+  refreshBtn.disabled=false;
  }
 }
 
-document.getElementById("refreshBtn").addEventListener("click",loadApplications);
+refreshBtn.addEventListener("click",loadApplications);
 </script>
 
 </body>
