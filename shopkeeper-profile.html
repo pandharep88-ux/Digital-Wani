@@ -1,0 +1,374 @@
+
+<!DOCTYPE html>
+<html lang="mr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#075985">
+<title>दुकानाची माहिती | Digital Wani</title>
+
+<style>
+*{box-sizing:border-box}
+body{
+ margin:0;
+ font-family:Arial,sans-serif;
+ background:#f1f5f9;
+ color:#172554;
+}
+header{
+ background:linear-gradient(135deg,#075985,#0284c7);
+ color:white;
+ padding:22px 16px;
+ border-radius:0 0 20px 20px;
+}
+header h2{margin:0 0 7px}
+header p{margin:0;font-size:14px}
+.container{max-width:650px;margin:auto;padding:16px}
+.card{
+ background:white;
+ padding:20px;
+ border-radius:16px;
+ box-shadow:0 3px 14px #0001;
+ margin-top:16px;
+}
+h3{color:#075985;margin-top:0}
+label{
+ display:block;
+ font-weight:bold;
+ margin:15px 0 7px;
+}
+input,textarea{
+ width:100%;
+ padding:13px;
+ border:1px solid #cbd5e1;
+ border-radius:9px;
+ font-size:15px;
+ font-family:Arial,sans-serif;
+}
+textarea{min-height:80px;resize:vertical}
+input:focus,textarea:focus{
+ outline:2px solid #7dd3fc;
+ border-color:#0284c7;
+}
+button{
+ width:100%;
+ padding:14px;
+ border:0;
+ border-radius:10px;
+ background:#0369a1;
+ color:white;
+ font-size:16px;
+ font-weight:bold;
+ margin-top:18px;
+ cursor:pointer;
+}
+button:disabled{opacity:.6}
+.back{
+ display:block;
+ text-align:center;
+ margin-top:15px;
+ padding:12px;
+ background:#e0f2fe;
+ color:#075985;
+ text-decoration:none;
+ border-radius:9px;
+ font-weight:bold;
+}
+#message{
+ display:none;
+ padding:12px;
+ margin-top:15px;
+ border-radius:9px;
+ line-height:1.5;
+}
+.success{background:#dcfce7;color:#166534}
+.error{background:#fee2e2;color:#991b1b}
+.info{
+ background:#e0f2fe;
+ padding:12px;
+ border-radius:10px;
+ font-size:13px;
+ line-height:1.6;
+ margin-top:15px;
+}
+.logo-preview{
+ width:100px;
+ height:100px;
+ border:1px dashed #94a3b8;
+ border-radius:12px;
+ display:flex;
+ align-items:center;
+ justify-content:center;
+ overflow:hidden;
+ margin-top:10px;
+ background:#f8fafc;
+ color:#64748b;
+}
+.logo-preview img{
+ width:100%;
+ height:100%;
+ object-fit:contain;
+}
+.status{
+ background:#f8fafc;
+ padding:12px;
+ border-radius:10px;
+ margin-top:12px;
+ font-size:14px;
+ line-height:1.8;
+}
+</style>
+</head>
+
+<body>
+
+<header>
+ <h2>🏪 दुकानाची माहिती</h2>
+ <p>Digital Wani – दुकानदार प्रोफाइल व्यवस्थापन</p>
+</header>
+
+<div class="container">
+
+ <div class="card">
+  <h3>📋 तुमची दुकान माहिती</h3>
+
+  <div id="loading">माहिती लोड होत आहे...</div>
+
+  <form id="profileForm" style="display:none">
+
+   <label>मालकाचे नाव</label>
+   <input type="text" id="name" maxlength="100" required>
+
+   <label>दुकानाचे नाव</label>
+   <input type="text" id="shopName" maxlength="120" required>
+
+   <label>मोबाईल नंबर</label>
+   <input type="tel" id="mobile" maxlength="10"
+          pattern="[0-9]{10}" required
+          placeholder="10 अंकी मोबाईल नंबर">
+
+   <label>गाव</label>
+   <input type="text" id="village" maxlength="100" required>
+
+   <label>दुकानाचा पूर्ण पत्ता</label>
+   <textarea id="address" maxlength="500"
+             placeholder="दुकानाचा पूर्ण पत्ता लिहा"></textarea>
+
+   <label>दुकानाचा लोगो URL (ऐच्छिक)</label>
+   <input type="url" id="logoUrl"
+          placeholder="https://example.com/logo.png">
+
+   <div class="logo-preview" id="logoPreview">
+    लोगो उपलब्ध नाही
+   </div>
+
+   <div class="status">
+    <strong>नोंदणी स्थिती:</strong>
+    <span id="approval">-</span><br>
+
+    <strong>सदस्यत्व स्थिती:</strong>
+    <span id="membership">-</span><br>
+
+    <strong>ईमेल:</strong>
+    <span id="email">-</span>
+   </div>
+
+   <button type="submit" id="saveBtn">
+    माहिती सेव्ह करा
+   </button>
+
+  </form>
+
+  <div id="message"></div>
+
+  <div class="info">
+   <strong>महत्त्वाची सूचना:</strong><br>
+   या पेजवर फक्त दुकानाची सामान्य माहिती बदलता येईल.
+   Admin मंजुरी, सदस्यत्व आणि खाते Role बदलता येणार नाही.
+  </div>
+
+  <a href="shopkeeper-dashboard.html" class="back">
+   ← Dashboard वर जा
+  </a>
+
+ </div>
+</div>
+
+<script type="module">
+import {auth,db} from "./firebase-config.js";
+
+import {
+ onAuthStateChanged
+} from "https://www.gstatic.com/firebasejs/11.6.0/firebase-auth.js";
+
+import {
+ doc,getDoc,updateDoc
+} from "https://www.gstatic.com/firebasejs/11.6.0/firebase-firestore.js";
+
+const loading=document.getElementById("loading");
+const form=document.getElementById("profileForm");
+const message=document.getElementById("message");
+const saveBtn=document.getElementById("saveBtn");
+
+let currentUser=null;
+let profileRef=null;
+
+function showMessage(text,type){
+ message.textContent=text;
+ message.className=type;
+ message.style.display="block";
+}
+
+function updateLogoPreview(url){
+ const preview=document.getElementById("logoPreview");
+ preview.innerHTML="";
+
+ if(!url){
+  preview.textContent="लोगो उपलब्ध नाही";
+  return;
+ }
+
+ try{
+  const parsed=new URL(url);
+  if(parsed.protocol!=="https:" && parsed.protocol!=="http:"){
+   preview.textContent="अवैध URL";
+   return;
+  }
+
+  const img=document.createElement("img");
+  img.src=parsed.href;
+  img.alt="दुकानाचा लोगो";
+  img.onerror=()=>{
+   preview.textContent="लोगो लोड झाला नाही";
+  };
+  preview.appendChild(img);
+ }catch{
+  preview.textContent="अवैध URL";
+ }
+}
+
+document.getElementById("logoUrl").addEventListener("input",e=>{
+ updateLogoPreview(e.target.value.trim());
+});
+
+onAuthStateChanged(auth,async user=>{
+ if(!user){
+  location.replace("shopkeeper-login.html");
+  return;
+ }
+
+ currentUser=user;
+ profileRef=doc(db,"shopkeepers",user.uid);
+
+ try{
+  const snap=await getDoc(profileRef);
+
+  if(!snap.exists()){
+   loading.textContent="दुकानदार प्रोफाइल सापडले नाही.";
+   return;
+  }
+
+  const data=snap.data();
+
+  if(data.role!=="shopkeeper"){
+   loading.textContent="हे खाते दुकानदारासाठी नाही.";
+   return;
+  }
+
+  if(data.approval!=="approved" || data.membership!=="active"){
+   loading.textContent="तुमचे खाते मंजूर आणि सदस्यत्व सक्रिय असणे आवश्यक आहे.";
+   return;
+  }
+
+  document.getElementById("name").value=data.name||"";
+  document.getElementById("shopName").value=data.shopName||"";
+  document.getElementById("mobile").value=data.mobile||"";
+  document.getElementById("village").value=data.village||"";
+  document.getElementById("address").value=data.address||"";
+  document.getElementById("logoUrl").value=data.logoUrl||"";
+
+  document.getElementById("approval").textContent="मंजूर";
+  document.getElementById("membership").textContent="सक्रिय";
+  document.getElementById("email").textContent=user.email||"-";
+
+  updateLogoPreview(data.logoUrl||"");
+
+  loading.style.display="none";
+  form.style.display="block";
+
+ }catch(error){
+  console.error(error);
+  loading.textContent="माहिती लोड झाली नाही. कृपया पुन्हा प्रयत्न करा.";
+ }
+});
+
+form.addEventListener("submit",async e=>{
+ e.preventDefault();
+
+ if(!currentUser || !profileRef)return;
+
+ const name=document.getElementById("name").value.trim();
+ const shopName=document.getElementById("shopName").value.trim();
+ const mobile=document.getElementById("mobile").value.trim();
+ const village=document.getElementById("village").value.trim();
+ const address=document.getElementById("address").value.trim();
+ const logoUrl=document.getElementById("logoUrl").value.trim();
+
+ if(!name || !shopName || !mobile || !village){
+  showMessage("कृपया आवश्यक माहिती भरा.","error");
+  return;
+ }
+
+ if(!/^[0-9]{10}$/.test(mobile)){
+  showMessage("मोबाईल नंबर 10 अंकी असावा.","error");
+  return;
+ }
+
+ if(logoUrl){
+  try{
+   const parsed=new URL(logoUrl);
+   if(parsed.protocol!=="https:" && parsed.protocol!=="http:"){
+    throw new Error("Invalid URL");
+   }
+  }catch{
+   showMessage("लोगो URL योग्य टाका.","error");
+   return;
+  }
+ }
+
+ saveBtn.disabled=true;
+ saveBtn.textContent="सेव्ह होत आहे...";
+ message.style.display="none";
+
+ try{
+  await updateDoc(profileRef,{
+   name,
+   shopName,
+   mobile,
+   village,
+   address,
+   logoUrl,
+   updatedAt:new Date().toISOString()
+  });
+
+  showMessage("दुकानाची माहिती यशस्वीपणे सेव्ह झाली.","success");
+  updateLogoPreview(logoUrl);
+
+ }catch(error){
+  console.error(error);
+
+  if(error.code==="permission-denied"){
+   showMessage("माहिती सेव्ह करण्याची Firestore Rules मध्ये परवानगी नाही. Rules तपासावे लागतील.","error");
+  }else{
+   showMessage("माहिती सेव्ह झाली नाही. इंटरनेट किंवा Firebase तपासा.","error");
+  }
+
+ }finally{
+  saveBtn.disabled=false;
+  saveBtn.textContent="माहिती सेव्ह करा";
+ }
+});
+</script>
+
+</body>
+</html>
