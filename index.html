@@ -4,7 +4,9 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#075985">
 <title>Digital Wani</title>
+
 <style>
 *{box-sizing:border-box}
 body{margin:0;font-family:Arial,sans-serif;background:#eef4f8;color:#183047}
@@ -18,12 +20,14 @@ h2{text-align:center;color:#075985}
 .card .emoji{font-size:38px}
 .card h3{margin:10px 0;color:#075985}
 .fee{font-weight:bold;color:#087e4b;font-size:18px}
-button{background:#087eaa;color:white;border:0;padding:12px 18px;border-radius:8px;cursor:pointer}
-button:hover{background:#075985}
+button,.btn{display:inline-block;background:#087eaa;color:white;border:0;padding:12px 18px;border-radius:8px;cursor:pointer;text-decoration:none;font-size:14px}
+button:hover,.btn:hover{background:#075985}
+.login-link{display:block;margin-top:12px;color:#075985;text-decoration:none;font-weight:bold}
 .notice{background:#fff;padding:18px;border-radius:12px;margin-top:20px}
 footer{text-align:center;background:#075985;color:white;padding:20px;margin-top:25px}
 </style>
 </head>
+
 <body>
 
 <header>
@@ -38,53 +42,68 @@ footer{text-align:center;background:#075985;color:white;padding:20px;margin-top:
 
 <div class="grid">
 
+<!-- ADMIN -->
 <div class="card">
 <div class="emoji">👨‍💼</div>
 <h3>Admin Login</h3>
 <p>संपूर्ण ॲप व्यवस्थापन</p>
-<button onclick="alert('Admin Login लवकरच सुरू होईल')">Admin Login</button>
 <p class="fee">मोफत</p>
+<a class="btn" href="admin-login.html">Admin Login</a>
 </div>
 
+<!-- SHOPKEEPER -->
 <div class="card">
 <div class="emoji">🏪</div>
 <h3>दुकानदार</h3>
 <p>बिलिंग, स्टॉक आणि हिशोब</p>
 <p class="fee">₹149 / महिना</p>
-<button onclick="alert('दुकानदार नोंदणी लवकरच सुरू होईल')">नोंदणी / Login</button>
+<a class="btn" href="shopkeeper-register.html">नोंदणी</a>
+<a class="login-link" href="shopkeeper-login.html">आधीच नोंदणी केली आहे? Login</a>
 </div>
 
+<!-- FARMER -->
 <div class="card">
 <div class="emoji">🌾</div>
 <h3>शेतकरी</h3>
 <p>शेती खर्च, विक्री बिल आणि हिशोब</p>
 <p class="fee">₹149 / 6 महिने</p>
-<button onclick="alert('शेतकरी नोंदणी लवकरच सुरू होईल')">नोंदणी / Login</button>
+<a class="btn" href="farmer-register.html">नोंदणी</a>
+<a class="login-link" href="farmer-login.html">आधीच नोंदणी केली आहे? Login</a>
 </div>
 
+<!-- PROFESSIONAL -->
 <div class="card">
 <div class="emoji">🏢</div>
 <h3>व्यावसायिक</h3>
 <p>व्यवसायाची माहिती आणि ग्राहक संपर्क</p>
 <p class="fee">₹149 / 3 महिने</p>
-<button onclick="alert('व्यावसायिक नोंदणी लवकरच सुरू होईल')">नोंदणी / Login</button>
+<a class="btn" href="professional-register.html">नोंदणी</a>
+<a class="login-link" href="professional-login.html">आधीच नोंदणी केली आहे? Login</a>
 </div>
 
+<!-- WORKER -->
 <div class="card">
 <div class="emoji">👷</div>
 <h3>मजूर</h3>
 <p>काम शोधणे आणि कामाची माहिती</p>
 <p class="fee">₹149 / 3 महिने</p>
-<button onclick="alert('मजूर नोंदणी लवकरच सुरू होईल')">नोंदणी / Login</button>
+<a class="btn" href="worker-register.html">नोंदणी</a>
+<a class="login-link" href="worker-login.html">आधीच नोंदणी केली आहे? Login</a>
 </div>
 
+<!-- CITIZEN -->
 <div class="card">
 <div class="emoji">👨‍👩‍👧</div>
 <h3>नागरिक</h3>
 <p>नागरिक नोंदणी आणि गावातील माहिती</p>
 <p class="fee">मूलभूत सुविधा मोफत</p>
 <p>अतिरिक्त सुविधा ₹49 / वर्ष</p>
-<button onclick="alert('नागरिक नोंदणी लवकरच सुरू होईल')">नागरिक नोंदणी</button>
+
+<a class="btn" href="citizen-register.html">नागरिक नोंदणी</a>
+
+<a class="login-link" href="citizen-login.html">
+आधीच नोंदणी केली आहे? Login करा
+</a>
 </div>
 
 </div>
