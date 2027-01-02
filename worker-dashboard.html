@@ -17,9 +17,11 @@ main{max-width:950px;margin:auto;padding:16px}
 .tile{background:white;border:1px solid #fed7aa;border-radius:14px;padding:20px 12px;text-align:center;text-decoration:none;color:#9a3412;box-shadow:0 3px 10px #0001}
 .tile span{font-size:30px;display:block;margin-bottom:9px}
 .tile b{font-size:15px}
+.tile.locked{opacity:.4;pointer-events:none;filter:grayscale(1)}
 button{background:#b91c1c;color:white;border:0;padding:12px 18px;border-radius:9px;font-size:15px;cursor:pointer}
 button:disabled{opacity:.6}
-#status{color:#92400e}
+#status{color:#92400e;line-height:1.6}
+#membership{line-height:1.7}
 footer{text-align:center;color:#64748b;padding:20px}
 @media(min-width:650px){.grid{grid-template-columns:repeat(3,1fr)}}
 </style>
@@ -45,23 +47,23 @@ footer{text-align:center;color:#64748b;padding:20px}
 <span>👤</span><b>माझे प्रोफाइल</b>
 </a>
 
-<a class="tile" href="worker-available-jobs.html">
+<a class="tile protected" href="worker-available-jobs.html">
 <span>🔎</span><b>उपलब्ध कामे</b>
 </a>
 
-<a class="tile" href="worker-my-jobs.html">
+<a class="tile protected" href="worker-my-jobs.html">
 <span>📋</span><b>माझे अर्ज</b>
 </a>
 
-<a class="tile" href="worker-accepted-jobs.html">
+<a class="tile protected" href="worker-accepted-jobs.html">
 <span>✅</span><b>स्वीकारलेली कामे</b>
 </a>
 
-<a class="tile" href="worker-wage-record.html">
+<a class="tile protected" href="worker-wage-record.html">
 <span>📅</span><b>कामाचे दिवस व मजुरी</b>
 </a>
 
-<a class="tile" href="worker-payment-history.html">
+<a class="tile protected" href="worker-payment-history.html">
 <span>💰</span><b>मिळालेली मजुरी</b>
 </a>
 
@@ -90,21 +92,42 @@ import {
 } from "https://www.gstatic.com/firebasejs/11.6.0/firebase-firestore.js";
 
 const $=id=>document.getElementById(id);
+
 let currentUser=null;
+let checking=false;
+
+function lockFeatures(){
+document.querySelectorAll(".protected").forEach(tile=>{
+tile.classList.add("locked");
+});
+}
+
+function unlockFeatures(){
+document.querySelectorAll(".protected").forEach(tile=>{
+tile.classList.remove("locked");
+});
+}
+
+lockFeatures();
 
 onAuthStateChanged(auth,async user=>{
-currentUser=user;
+if(checking)return;
 
 if(!user){
 location.href="worker-login.html";
 return;
 }
 
+checking=true;
+currentUser=user;
+
 try{
 const snap=await getDoc(doc(db,"workers",user.uid));
 
 if(!snap.exists()||snap.data().role!=="worker"){
-$("status").textContent="मजूर खाते सापडले नाही.";
+$("status").textContent="मजूर खाते सापडले नाही. पुन्हा लॉगिन करा.";
+await signOut(auth);
+location.href="worker-login.html";
 return;
 }
 
@@ -131,17 +154,37 @@ expired:"मुदत संपली"
 const a=approval[p.approval]||p.approval||"—";
 const m=membership[p.membership]||p.membership||"—";
 
-$("membership").textContent="मंजुरी: "+a+" | सदस्यत्व: "+m;
+$("membership").textContent=
+"मंजुरी: "+a+" | सदस्यत्व: "+m;
 
-if(p.approval!=="approved"||p.membership!=="active"){
-$("status").textContent="सर्व सुविधा वापरण्यासाठी Admin मंजुरी आणि सक्रिय सदस्यत्व आवश्यक आहे.";
+if(p.approval!=="approved"){
+lockFeatures();
+
+if(p.approval==="rejected"){
+$("status").textContent="तुमची नोंदणी नामंजूर झाली आहे. कृपया Admin शी संपर्क करा.";
 }else{
-$("status").textContent="तुमचे खाते सक्रिय आहे.";
+$("status").textContent="तुमची नोंदणी Admin मंजुरीच्या प्रतीक्षेत आहे. मंजुरी मिळाल्यानंतर सुविधा सुरू होतील.";
 }
+return;
+}
+
+if(p.membership!=="active"){
+lockFeatures();
+
+$("status").textContent=
+"तुमचे सदस्यत्व सक्रिय नाही. सदस्यत्व सक्रिय झाल्यानंतर कामाच्या सुविधा सुरू होतील.";
+return;
+}
+
+unlockFeatures();
+$("status").textContent="तुमचे खाते सक्रिय आहे. सर्व मजूर सुविधा वापरू शकता.";
 
 }catch(e){
 console.error(e);
+lockFeatures();
 $("status").textContent="माहिती लोड झाली नाही. कृपया नंतर प्रयत्न करा.";
+}finally{
+checking=false;
 }
 });
 
@@ -154,7 +197,7 @@ try{
 await signOut(auth);
 location.href="worker-login.html";
 }catch(e){
-$("status").textContent="लॉगआउट झाले नाही.";
+$("status").textContent="लॉगआउट झाले नाही. पुन्हा प्रयत्न करा.";
 $("logout").disabled=false;
 }
 };
