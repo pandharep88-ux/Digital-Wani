@@ -20,12 +20,13 @@ header h2{margin:0}
 input,select{width:100%;padding:12px;border:1px solid #cbd5e1;border-radius:8px;margin:6px 0 12px;font-size:15px}
 label{font-weight:bold;font-size:14px}
 button,.linkbtn{border:0;border-radius:8px;padding:11px 15px;font-weight:bold;cursor:pointer;text-decoration:none;display:inline-block;margin:3px}
+button:disabled{opacity:.5;cursor:not-allowed}
 .primary{background:#075985;color:white}
 .grey{background:#e2e8f0;color:#172554}
 .green{background:#15803d;color:white}
 .row{display:flex;justify-content:space-between;gap:10px;padding:9px 0;border-bottom:1px solid #e2e8f0}
 table{width:100%;border-collapse:collapse;font-size:14px}
-th,td{padding:10px;border-bottom:1px solid #e2e8f0;text-align:left}
+th,td{padding:10px;border-bottom:1px solid #e2e8f0;text-align:left;white-space:nowrap}
 th{background:#eff6ff}
 .tablewrap{overflow-x:auto}
 #status{background:#e0f2fe;padding:12px;border-radius:9px}
@@ -86,7 +87,7 @@ th{background:#eff6ff}
 </div>
 </div>
 <p class="note">
-टीप: विक्री − खर्च ही प्राथमिक शिल्लक आहे. मालाची खरेदी किंमत, कर आणि इतर खर्च पूर्णपणे समाविष्ट नसल्यास ही प्रत्यक्ष निव्वळ नफ्याची रक्कम मानू नये.
+टीप: जमा रक्कम निवडलेल्या कालावधीत प्रत्यक्ष मिळालेल्या पैशांची आहे. बाकी रक्कम निवडलेल्या कालावधीत तयार झालेल्या बिलांची सध्याची बाकी आहे. विक्री − खर्च ही प्राथमिक शिल्लक आहे; ती प्रत्यक्ष निव्वळ नफा नाही.
 </p>
 </div>
 
@@ -100,8 +101,8 @@ th{background:#eff6ff}
 <th>बिल क्रमांक</th>
 <th>ग्राहक</th>
 <th>एकूण</th>
-<th>जमा</th>
-<th>बाकी</th>
+<th>एकूण जमा</th>
+<th>सध्याची बाकी</th>
 </tr>
 </thead>
 <tbody id="billRows">
@@ -166,8 +167,10 @@ const $=id=>document.getElementById(id);
 let currentUser=null;
 let bills=[];
 let expenses=[];
+let creditPayments=[];
 let filteredBills=[];
 let filteredExpenses=[];
+let accessGranted=false;
 
 const today=new Date();
 
@@ -183,6 +186,11 @@ function money(v){
 
 function safeText(v){
  return String(v??"");
+}
+
+function isMembershipExpired(endDate){
+ if(!endDate || typeof endDate.toDate!=="function") return true;
+ return endDate.toDate().getTime()<Date.now();
 }
 
 function setThisMonth(){
@@ -211,6 +219,24 @@ function addCell(row,value){
  row.appendChild(td);
 }
 
+function getPaymentsForBill(billId){
+ return creditPayments.filter(p=>p.billId===billId);
+}
+
+function getBillCurrentReceived(bill){
+ const laterPayments=getPaymentsForBill(bill.id)
+  .reduce((sum,p)=>sum+Number(p.amount||0),0);
+
+ return Number(bill.received||0)+laterPayments;
+}
+
+function getBillCurrentDue(bill){
+ const laterPayments=getPaymentsForBill(bill.id)
+  .reduce((sum,p)=>sum+Number(p.amount||0),0);
+
+ return Math.max(0,Number(bill.balance||0)-laterPayments);
+}
+
 function showReport(){
  const from=$("fromDate").value;
  const to=$("toDate").value;
@@ -223,10 +249,36 @@ function showReport(){
  filteredBills=bills.filter(b=>isInRange(b.date||""));
  filteredExpenses=expenses.filter(e=>isInRange(e.date||""));
 
- const sales=filteredBills.reduce((s,b)=>s+Number(b.total||0),0);
- const received=filteredBills.reduce((s,b)=>s+Number(b.received||0),0);
- const balance=filteredBills.reduce((s,b)=>s+Number(b.balance||0),0);
- const expenseTotal=filteredExpenses.reduce((s,e)=>s+Number(e.amount||0),0);
+ // निवडलेल्या कालावधीत तयार झालेल्या बिलांची विक्री
+ const sales=filteredBills.reduce(
+  (s,b)=>s+Number(b.total||0),0
+ );
+
+ // निवडलेल्या कालावधीत बिलावर मिळालेली सुरुवातीची रक्कम
+ const initialReceipts=filteredBills.reduce(
+  (s,b)=>s+Number(b.received||0),0
+ );
+
+ // निवडलेल्या कालावधीत नंतर मिळालेली उधारी
+ const periodCreditPayments=creditPayments.filter(
+  p=>isInRange(p.date||"")
+ );
+
+ const laterReceived=periodCreditPayments.reduce(
+  (s,p)=>s+Number(p.amount||0),0
+ );
+
+ // कालावधीत प्रत्यक्ष जमा झालेली एकूण रक्कम
+ const received=initialReceipts+laterReceived;
+
+ // निवडलेल्या कालावधीतील बिलांची सध्याची बाकी
+ const balance=filteredBills.reduce(
+  (s,b)=>s+getBillCurrentDue(b),0
+ );
+
+ const expenseTotal=filteredExpenses.reduce(
+  (s,e)=>s+Number(e.amount||0),0
+ );
 
  $("sales").textContent=money(sales);
  $("received").textContent=money(received);
@@ -235,6 +287,7 @@ function showReport(){
  $("difference").textContent=money(sales-expenseTotal);
  $("billCount").textContent=filteredBills.length;
 
+ // पेमेंट पद्धतीनुसार सुरुवातीची जमा रक्कम
  const methods={Cash:0,UPI:0,Bank:0};
 
  filteredBills.forEach(b=>{
@@ -244,10 +297,19 @@ function showReport(){
   }
  });
 
+ // नंतर मिळालेली उधारी पेमेंट पद्धतीनुसार जमा
+ periodCreditPayments.forEach(p=>{
+  const method=p.method;
+  if(Object.prototype.hasOwnProperty.call(methods,method)){
+   methods[method]+=Number(p.amount||0);
+  }
+ });
+
  $("cashTotal").textContent=money(methods.Cash);
  $("upiTotal").textContent=money(methods.UPI);
  $("bankTotal").textContent=money(methods.Bank);
 
+ // बिल यादी
  $("billRows").replaceChildren();
 
  if(!filteredBills.length){
@@ -256,19 +318,23 @@ function showReport(){
   tr.firstChild.colSpan=6;
   $("billRows").appendChild(tr);
  }else{
-  [...filteredBills].sort((a,b)=>(b.date||"").localeCompare(a.date||""))
+  [...filteredBills]
+  .sort((a,b)=>(b.date||"").localeCompare(a.date||""))
   .forEach(b=>{
    const tr=document.createElement("tr");
+
    addCell(tr,b.date);
    addCell(tr,b.billNo);
    addCell(tr,b.customerName);
    addCell(tr,money(b.total));
-   addCell(tr,money(b.received));
-   addCell(tr,money(b.balance));
+   addCell(tr,money(getBillCurrentReceived(b)));
+   addCell(tr,money(getBillCurrentDue(b)));
+
    $("billRows").appendChild(tr);
   });
  }
 
+ // खर्च यादी
  $("expenseRows").replaceChildren();
 
  if(!filteredExpenses.length){
@@ -277,21 +343,25 @@ function showReport(){
   tr.firstChild.colSpan=5;
   $("expenseRows").appendChild(tr);
  }else{
-  [...filteredExpenses].sort((a,b)=>(b.date||"").localeCompare(a.date||""))
+  [...filteredExpenses]
+  .sort((a,b)=>(b.date||"").localeCompare(a.date||""))
   .forEach(e=>{
    const tr=document.createElement("tr");
+
    addCell(tr,e.date);
    addCell(tr,e.category);
    addCell(tr,e.details||"-");
    addCell(tr,e.method);
    addCell(tr,money(e.amount));
+
    $("expenseRows").appendChild(tr);
   });
  }
 
  $("status").textContent=
  "अहवाल तयार. बिल: "+filteredBills.length+
- " | खर्च नोंदी: "+filteredExpenses.length;
+ " | खर्च नोंदी: "+filteredExpenses.length+
+ " | उधारी पेमेंट नोंदी: "+periodCreditPayments.length;
 }
 
 async function loadData(){
@@ -306,13 +376,20 @@ async function loadData(){
    where("shopkeeperId","==",currentUser.uid)
   );
 
-  const [billSnap,expenseSnap]=await Promise.all([
+  const creditQuery=query(
+   collection(db,"shopkeeperCreditPayments"),
+   where("shopkeeperId","==",currentUser.uid)
+  );
+
+  const [billSnap,expenseSnap,creditSnap]=await Promise.all([
    getDocs(billQuery),
-   getDocs(expenseQuery)
+   getDocs(expenseQuery),
+   getDocs(creditQuery)
   ]);
 
   bills=billSnap.docs.map(d=>({id:d.id,...d.data()}));
   expenses=expenseSnap.docs.map(d=>({id:d.id,...d.data()}));
+  creditPayments=creditSnap.docs.map(d=>({id:d.id,...d.data()}));
 
   showReport();
 
@@ -339,6 +416,8 @@ $("allBtn").addEventListener("click",()=>{
 $("printBtn").addEventListener("click",()=>window.print());
 
 onAuthStateChanged(auth,async user=>{
+ accessGranted=false;
+
  if(!user){
   location.replace("shopkeeper-login.html");
   return;
@@ -356,11 +435,25 @@ onAuthStateChanged(auth,async user=>{
 
   const data=profile.data();
 
-  if(data.approval!=="approved"||data.membership!=="active"){
-   $("status").textContent="Admin मंजुरी आणि सक्रिय सदस्यत्व आवश्यक आहे.";
+  if(data.role!=="shopkeeper"){
+   $("status").textContent="दुकानदार खाते आवश्यक आहे.";
+   location.replace("shopkeeper-login.html");
    return;
   }
 
+  if(data.approval!=="approved"){
+   $("status").textContent="Admin मंजुरी आवश्यक आहे.";
+   location.replace("shopkeeper-login.html");
+   return;
+  }
+
+  if(data.membership!=="active"||isMembershipExpired(data.membershipEnd)){
+   $("status").textContent="सदस्यत्वाची मुदत संपली आहे किंवा सदस्यत्व सक्रिय नाही.";
+   location.replace("shopkeeper-login.html");
+   return;
+  }
+
+  accessGranted=true;
   setDefaultDates();
   await loadData();
 
