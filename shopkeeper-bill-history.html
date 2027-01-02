@@ -26,7 +26,7 @@ button,.linkbtn{border:0;border-radius:8px;padding:10px 14px;font-weight:bold;cu
 .badge{background:#dcfce7;color:#166534;padding:4px 8px;border-radius:20px;font-size:12px}
 .due{background:#fee2e2;color:#991b1b}
 .empty{text-align:center;padding:25px;color:#64748b}
-#status{padding:12px;background:#e0f2fe;border-radius:9px}
+#status{padding:12px;background:#e0f2fe;border-radius:9px;line-height:1.5}
 @media print{
  header,.filters,.no-print{display:none!important}
  body{background:white}
@@ -46,54 +46,68 @@ button,.linkbtn{border:0;border-radius:8px;padding:10px 14px;font-weight:bold;cu
 <div class="container">
 
 <div class="card filters">
- <label>🔍 ग्राहक नाव / मोबाईल / बिल क्रमांक</label>
- <input id="search" placeholder="शोधा...">
+<label>🔍 ग्राहक नाव / मोबाईल / बिल क्रमांक</label>
+<input id="search" placeholder="शोधा...">
 
- <label>दिनांकापासून</label>
- <input type="date" id="fromDate">
+<label>दिनांकापासून</label>
+<input type="date" id="fromDate">
 
- <label>दिनांकापर्यंत</label>
- <input type="date" id="toDate">
+<label>दिनांकापर्यंत</label>
+<input type="date" id="toDate">
 
- <button class="primary" id="searchBtn">शोधा</button>
- <button class="back" id="clearBtn">साफ करा</button>
+<button class="primary" id="searchBtn">शोधा</button>
+<button class="back" id="clearBtn">साफ करा</button>
 </div>
 
 <div class="card">
- <h3>📊 बिल सारांश</h3>
- <div class="row"><span>एकूण बिले</span><strong id="billCount">0</strong></div>
- <div class="row"><span>एकूण विक्री</span><strong id="sales">₹0.00</strong></div>
- <div class="row"><span>जमा रक्कम</span><strong id="received">₹0.00</strong></div>
- <div class="row"><span>बाकी रक्कम</span><strong id="balance">₹0.00</strong></div>
+<h3>📊 बिल सारांश</h3>
+<div class="row"><span>एकूण बिले</span><strong id="billCount">0</strong></div>
+<div class="row"><span>एकूण विक्री</span><strong id="sales">₹0.00</strong></div>
+<div class="row"><span>जमा रक्कम</span><strong id="received">₹0.00</strong></div>
+<div class="row"><span>बाकी रक्कम</span><strong id="balance">₹0.00</strong></div>
 </div>
 
 <div class="card">
- <h3>🧾 जुनी बिले</h3>
- <div id="status">बिले लोड होत आहेत...</div>
- <div id="billList"></div>
- <button class="print no-print" id="printAll">🖨️ यादी प्रिंट करा</button>
+<h3>🧾 जुनी बिले</h3>
+<div id="status">बिले लोड होत आहेत...</div>
+<div id="billList"></div>
+<button class="print no-print" id="printAll">🖨️ यादी प्रिंट करा</button>
 </div>
 
 <div class="no-print">
- <a class="linkbtn back" href="shopkeeper-dashboard.html">← Dashboard</a>
- <a class="linkbtn primary" href="shopkeeper-billing.html">+ नवीन बिल</a>
+<a class="linkbtn back" href="shopkeeper-dashboard.html">← Dashboard</a>
+<a class="linkbtn primary" href="shopkeeper-billing.html">+ नवीन बिल</a>
 </div>
 
 </div>
 
 <script type="module">
 import {auth,db} from "./firebase-config.js";
-import {onAuthStateChanged} from "https://www.gstatic.com/firebasejs/11.6.0/firebase-auth.js";
+
+import {
+ onAuthStateChanged,signOut
+} from "https://www.gstatic.com/firebasejs/11.6.0/firebase-auth.js";
+
 import {
  collection,query,where,getDocs,doc,getDoc
 } from "https://www.gstatic.com/firebasejs/11.6.0/firebase-firestore.js";
 
 const $=id=>document.getElementById(id);
+
 let allBills=[];
 let currentUser=null;
 
 function money(n){
  return "₹"+Number(n||0).toFixed(2);
+}
+
+function isMembershipExpired(endDate){
+ if(!endDate || typeof endDate.toDate!=="function") return true;
+ return endDate.toDate().getTime()<Date.now();
+}
+
+function showStatus(message){
+ $("status").textContent=message;
 }
 
 function safe(value){
@@ -108,6 +122,11 @@ function render(){
  const from=$("fromDate").value;
  const to=$("toDate").value;
 
+ if(from&&to&&from>to){
+  showStatus("दिनांकाची निवड तपासा. सुरुवातीची तारीख शेवटच्या तारखेपेक्षा पुढे आहे.");
+  return;
+ }
+
  const filtered=allBills.filter(b=>{
   const text=[
    b.customerName,b.mobile,b.billNo
@@ -119,6 +138,7 @@ function render(){
  });
 
  let sales=0,received=0,balance=0;
+
  filtered.forEach(b=>{
   sales+=Number(b.total)||0;
   received+=Number(b.received)||0;
@@ -161,16 +181,21 @@ function render(){
   details.forEach(([label,value])=>{
    const row=document.createElement("div");
    row.className="row";
+
    const left=document.createElement("span");
    left.textContent=label;
+
    const right=document.createElement("strong");
    right.textContent=value??"-";
+
    row.append(left,right);
    box.appendChild(row);
   });
 
   const itemsTitle=document.createElement("p");
-  itemsTitle.innerHTML="<strong>वस्तूंची माहिती:</strong>";
+  const titleStrong=document.createElement("strong");
+  titleStrong.textContent="वस्तूंची माहिती:";
+  itemsTitle.appendChild(titleStrong);
   box.appendChild(itemsTitle);
 
   (Array.isArray(b.items)?b.items:[]).forEach(item=>{
@@ -189,14 +214,18 @@ function render(){
   const printBtn=document.createElement("button");
   printBtn.className="print no-print";
   printBtn.textContent="🖨️ हे बिल प्रिंट करा";
+
   printBtn.addEventListener("click",()=>{
    const printArea=box.cloneNode(true);
    printArea.querySelectorAll(".no-print").forEach(el=>el.remove());
+
    const win=window.open("","_blank");
+
    if(!win){
     alert("Print window उघडता आली नाही. Browser pop-up परवानगी द्या.");
     return;
    }
+
    win.document.write(`
     <!DOCTYPE html><html lang="mr"><head>
     <meta charset="UTF-8">
@@ -210,12 +239,13 @@ function render(){
     ${printArea.outerHTML}
     </body></html>
    `);
+
    win.document.close();
    win.focus();
    win.print();
   });
-  box.appendChild(printBtn);
 
+  box.appendChild(printBtn);
   $("billList").appendChild(box);
  });
 }
@@ -244,14 +274,23 @@ onAuthStateChanged(auth,async user=>{
 
  try{
   const profile=await getDoc(doc(db,"shopkeepers",user.uid));
+
   if(!profile.exists()){
-   $("status").textContent="दुकानदाराची माहिती सापडली नाही.";
+   await signOut(auth);
+   location.replace("shopkeeper-login.html");
    return;
   }
 
   const data=profile.data();
-  if(data.approval!=="approved"||data.membership!=="active"){
-   $("status").textContent="Admin मंजुरी आणि सक्रिय सदस्यत्व आवश्यक आहे.";
+
+  if(
+   data.role!=="shopkeeper"||
+   data.approval!=="approved"||
+   data.membership!=="active"||
+   isMembershipExpired(data.membershipEnd)
+  ){
+   await signOut(auth);
+   location.replace("shopkeeper-login.html");
    return;
   }
 
@@ -261,18 +300,25 @@ onAuthStateChanged(auth,async user=>{
   );
 
   const snap=await getDocs(q);
-  allBills=snap.docs.map(d=>d.data());
+
+  allBills=snap.docs.map(d=>({
+   id:d.id,
+   ...d.data()
+  }));
+
   allBills.sort((a,b)=>(b.date||"").localeCompare(a.date||""));
 
-  $("status").textContent="एकूण "+allBills.length+" बिले मिळाली.";
+  showStatus("एकूण "+allBills.length+" बिले मिळाली.");
   render();
 
  }catch(error){
   console.error(error);
-  $("status").textContent=
+
+  showStatus(
    error.code==="permission-denied"
    ?"बिले पाहण्याची परवानगी नाही. Firestore Rules तपासा."
-   :"बिले लोड झाली नाहीत. पुन्हा प्रयत्न करा.";
+   :"बिले लोड झाली नाहीत. पुन्हा प्रयत्न करा."
+  );
  }
 });
 </script>
