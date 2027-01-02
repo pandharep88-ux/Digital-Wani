@@ -16,13 +16,14 @@ main{max-width:850px;margin:auto;padding:15px}
 button,.back{border:0;border-radius:8px;padding:11px 15px;background:#075985;color:white;cursor:pointer;text-decoration:none}
 button:disabled{opacity:.6;cursor:not-allowed}
 #status{padding:12px;background:#e0f2fe;border-radius:8px;margin:12px 0;line-height:1.6}
-.card{background:white;padding:17px;border-radius:12px;margin:12px 0;box-shadow:0 2px 8px #0001}
+.card{background:white;padding:17px;border-radius:12px;margin:12px 0;box-shadow:0 2px 8px #0001;border-left:5px solid #0284c7}
 .card h3{margin:0 0 10px;color:#075985}
 .info{line-height:1.9;font-size:14px;overflow-wrap:anywhere}
 .badge{display:inline-block;padding:6px 10px;border-radius:20px;font-size:12px;font-weight:bold}
 .pending{background:#fef3c7;color:#92400e}
 .accepted{background:#dcfce7;color:#166534}
 .rejected{background:#fee2e2;color:#991b1b}
+.empty{text-align:center;background:white;padding:25px;border-radius:10px}
 </style>
 </head>
 
@@ -101,7 +102,7 @@ function hasValidMembership(worker){
   && worker.approval==="approved"
   && worker.membership==="active"
   && endDate!==null
-  && endDate.getTime()>=Date.now();
+  && endDate.getTime()>Date.now();
 }
 
 function statusInfo(value){
@@ -145,7 +146,8 @@ onAuthStateChanged(auth,async user=>{
 
   const allowed=await checkWorkerAccess(user);
 
-  if(myRequest!==requestNumber || auth.currentUser?.uid!==user.uid){
+  if(myRequest!==requestNumber ||
+     auth.currentUser?.uid!==user.uid){
    return;
   }
 
@@ -185,7 +187,6 @@ async function loadApplications(){
 
  try{
 
-  // प्रत्येक वेळी सदस्यत्वाची मुदत तपासा
   const allowed=await checkWorkerAccess(user);
 
   if(myRequest!==requestNumber ||
@@ -215,8 +216,9 @@ async function loadApplications(){
   }
 
   if(result.empty){
-   statusBox.textContent=
-    "आपण अद्याप कोणत्याही कामासाठी अर्ज केलेला नाही.";
+   statusBox.textContent="आपण अद्याप कोणत्याही कामासाठी अर्ज केलेला नाही.";
+   listBox.innerHTML=
+    '<div class="empty">📋 सध्या आपला कोणताही अर्ज उपलब्ध नाही.</div>';
    return;
   }
 
@@ -231,7 +233,22 @@ async function loadApplications(){
    return tb-ta;
   });
 
-  statusBox.textContent="एकूण अर्ज: "+items.length;
+  const counts={
+   pending:0,
+   accepted:0,
+   rejected:0,
+   other:0
+  };
+
+  items.forEach(item=>{
+   if(item.status==="pending") counts.pending++;
+   else if(item.status==="accepted") counts.accepted++;
+   else if(item.status==="rejected") counts.rejected++;
+   else counts.other++;
+  });
+
+  statusBox.textContent=
+   `एकूण अर्ज: ${items.length} | प्रलंबित: ${counts.pending} | स्वीकारले: ${counts.accepted} | नाकारले: ${counts.rejected}`;
 
   items.forEach(item=>{
 
@@ -248,8 +265,8 @@ async function loadApplications(){
     <h3>${safe(item.jobTitle||"कामाचे नाव उपलब्ध नाही")}</h3>
 
     <div class="info">
-     <b>व्यवसाय:</b> ${safe(item.businessName)}<br>
-     <b>गाव:</b> ${safe(item.village)}<br>
+     <b>व्यवसाय:</b> ${safe(item.businessName||"—")}<br>
+     <b>गाव:</b> ${safe(item.village||"—")}<br>
      <b>अर्ज तारीख:</b> ${safe(date)}<br>
      <b>आपला संदेश:</b> ${safe(item.message||"—")}
     </div>
