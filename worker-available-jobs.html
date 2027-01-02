@@ -16,9 +16,14 @@ button,.back{border:0;border-radius:8px;padding:11px 15px;background:#075985;col
 #status{padding:12px;background:#e0f2fe;border-radius:8px;margin-bottom:15px}
 .job{background:white;border-radius:12px;padding:17px;margin:12px 0;box-shadow:0 2px 8px #0001;border-left:5px solid #0284c7}
 .job h3{margin:0 0 10px;color:#075985}
-.info{line-height:1.8;font-size:14px}
+.info{line-height:1.8;font-size:14px;overflow-wrap:anywhere}
 .wage{font-size:21px;font-weight:bold;color:#15803d;margin:10px 0}
 .tag{display:inline-block;background:#dcfce7;color:#166534;padding:5px 9px;border-radius:20px;font-size:12px}
+.contact{background:#eff6ff;border-radius:9px;padding:12px;margin-top:12px}
+.contact a{display:inline-block;text-decoration:none;color:white;padding:9px 13px;border-radius:7px;margin:7px 5px 0 0;font-size:14px}
+.call{background:#075985}
+.whatsapp{background:#15803d}
+.no-contact{color:#b45309;font-size:13px}
 .empty{text-align:center;background:white;padding:25px;border-radius:10px}
 </style>
 </head>
@@ -69,6 +74,10 @@ function safe(value){
   '"':"&quot;",
   "'":"&#039;"
  }[ch]));
+}
+
+function getMobile(value){
+ return String(value ?? "").replace(/\D/g,"");
 }
 
 onAuthStateChanged(auth, async user => {
@@ -140,6 +149,27 @@ window.loadJobs = async function(){
    const div = document.createElement("div");
    div.className = "job";
 
+   const mobile = getMobile(job.contactMobile);
+
+   let contactHTML = "";
+
+   if(mobile.length === 10){
+    contactHTML = `
+     <div class="contact">
+      <b>📞 व्यावसायिक संपर्क:</b>
+      <div>${safe(mobile)}</div>
+      <a class="call" href="tel:${mobile}">📞 कॉल करा</a>
+      <a class="whatsapp" href="https://wa.me/91${mobile}" target="_blank" rel="noopener">WhatsApp मेसेज</a>
+     </div>
+    `;
+   }else{
+    contactHTML = `
+     <div class="contact">
+      <span class="no-contact">संपर्क क्रमांक उपलब्ध नाही.</span>
+     </div>
+    `;
+   }
+
    div.innerHTML = `
     <span class="tag">काम उपलब्ध</span>
     <h3>${safe(job.title)}</h3>
@@ -153,8 +183,14 @@ window.loadJobs = async function(){
      <b>मजूर आवश्यक:</b> ${safe(job.workersNeeded)}<br>
      <b>काम सुरू होण्याची तारीख:</b> ${safe(job.startDate)}
     </div>
+
     <div class="wage">₹${safe(job.wage)} / दिवस</div>
-    <div class="info"><b>कामाचे वर्णन:</b><br>${safe(job.description)}</div>
+
+    <div class="info">
+     <b>कामाचे वर्णन:</b><br>${safe(job.description)}
+    </div>
+
+    ${contactHTML}
    `;
 
    jobsBox.appendChild(div);
