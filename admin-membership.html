@@ -154,7 +154,6 @@ import {
  getDoc,
  collection,
  getDocs,
- updateDoc,
  serverTimestamp,
  writeBatch
 } from "https://www.gstatic.com/firebasejs/11.6.0/firebase-firestore.js";
@@ -205,7 +204,10 @@ let processing=false;
 const $=id=>document.getElementById(id);
 
 const today=()=>{
- return new Date().toLocaleDateString("en-CA");
+ const d=new Date();
+ return d.getFullYear()+"-"+
+  String(d.getMonth()+1).padStart(2,"0")+"-"+
+  String(d.getDate()).padStart(2,"0");
 };
 
 function msg(text,color="#0756a5"){
@@ -314,10 +316,7 @@ function getStatus(m){
 
   if(!isNaN(end.getTime())){
 
-   const todayStart=new Date();
-   todayStart.setHours(0,0,0,0);
-
-   if(end<todayStart){
+   if(end.getTime()<Date.now()){
     return "expired";
    }
 
@@ -537,9 +536,7 @@ window.activateMember=async function(){
  }
 
  const amount=Number($("paidAmount").value);
-
  const method=$("paidMethod").value;
-
  const date=$("paidDate").value;
 
  if(!amount||amount<=0||!date){
@@ -560,7 +557,12 @@ window.activateMember=async function(){
 
  }
 
- const paymentDate=new Date(date+"T12:00:00");
+ // स्थानिक तारीख सुरक्षितपणे तयार करा
+ const parts=date.split("-").map(Number);
+
+ const paymentDate=new Date(
+  parts[0],parts[1]-1,parts[2],0,0,0,0
+ );
 
  if(isNaN(paymentDate.getTime())){
 
@@ -569,7 +571,10 @@ window.activateMember=async function(){
 
  }
 
- if(paymentDate>new Date()){
+ const paymentDateEnd=new Date(paymentDate);
+ paymentDateEnd.setHours(23,59,59,999);
+
+ if(paymentDateEnd>Date.now()){
 
   msg("भविष्यातील पेमेंट तारीख स्वीकारता येणार नाही.","red");
   return;
@@ -584,14 +589,12 @@ window.activateMember=async function(){
  if(!confirmed)return;
 
  processing=true;
-
  $("activateBtn").disabled=true;
 
  msg("पेमेंट व सदस्यता नोंदवली जात आहे...");
 
  try{
 
-  // आधी नवीनतम सदस्य माहिती तपासा
   const memberRef=doc(
    db,
    selected.collectionName,
@@ -601,9 +604,7 @@ window.activateMember=async function(){
   const latest=await getDoc(memberRef);
 
   if(!latest.exists()){
-
    throw new Error("सभासदाची माहिती उपलब्ध नाही.");
-
   }
 
   const latestData=latest.data();
@@ -611,45 +612,41 @@ window.activateMember=async function(){
   const currentStatus=getStatus(latestData);
 
   if(currentStatus==="active"){
-
    throw new Error("ही सदस्यता आधीच Active आहे. Refresh करा.");
-
   }
 
-  // Membership dates
-  const start=new Date(date+"T12:00:00");
+  // सदस्यता सुरू होण्याची तारीख
+  const start=new Date(
+   paymentDate.getFullYear(),
+   paymentDate.getMonth(),
+   paymentDate.getDate(),
+   0,0,0,0
+  );
 
+  // कालावधी पूर्ण झाल्याची तारीख
   const end=addMonths(start,selected.months);
 
-  // नवीन Payment Document
+  // समाप्ती दिवशी रात्री 11:59:59 पर्यंत वैध
+  end.setHours(23,59,59,999);
+
   const paymentRef=doc(collection(db,"payments"));
 
   const receiptNo=
    "DW-"+date.replaceAll("-","")+"-"+
    paymentRef.id.substring(0,8).toUpperCase();
 
-  // ATOMIC BATCH
-  // पेमेंट आणि Membership एकाच वेळी Save होतील.
   const batch=writeBatch(db);
 
   batch.set(paymentRef,{
 
    receiptNo:receiptNo,
-
    memberName:selected.name||"",
-
    mobile:selected.mobile||"",
-
    memberType:selected.type,
-
    amount:amount,
-
    method:method,
-
    date:date,
-
    createdBy:admin.uid,
-
    createdAt:serverTimestamp()
 
   });
@@ -657,14 +654,11 @@ window.activateMember=async function(){
   batch.update(memberRef,{
 
    membership:"active",
-
    membershipStart:start,
-
    membershipEnd:end
 
   });
 
-  // दोन्ही ऑपरेशन्स एकत्र Commit
   await batch.commit();
 
   alert(
@@ -672,7 +666,8 @@ window.activateMember=async function(){
    "पावती क्रमांक: "+receiptNo+
    "\nरक्कम: ₹"+amount+
    "\nपेमेंट पद्धत: "+method+
-   "\nसमाप्ती तारीख: "+end.toLocaleDateString("en-IN")
+   "\nसमाप्ती तारीख: "+end.toLocaleDateString("en-IN")+
+   "\nवैधता: रात्री 11:59 पर्यंत"
   );
 
   closePanel();
@@ -692,7 +687,6 @@ window.activateMember=async function(){
  }finally{
 
   processing=false;
-
   $("activateBtn").disabled=false;
 
  }
