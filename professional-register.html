@@ -4,23 +4,68 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#1e3a8a">
 <title>व्यावसायिक नोंदणी | Digital Wani</title>
+
 <style>
 *{box-sizing:border-box}
-body{margin:0;font-family:Arial,sans-serif;background:#eff6ff;color:#183153}
-header{background:#1d4ed8;color:white;text-align:center;padding:22px}
+body{
+margin:0;
+font-family:Arial,sans-serif;
+background:#eff6ff;
+color:#183153
+}
+header{
+background:#1d4ed8;
+color:white;
+text-align:center;
+padding:22px
+}
 main{max-width:600px;margin:auto;padding:16px}
-form{background:white;padding:22px;border-radius:16px;box-shadow:0 4px 18px #0002}
+form{
+background:white;
+padding:22px;
+border-radius:16px;
+box-shadow:0 4px 18px #0002
+}
 h2{text-align:center;color:#1d4ed8}
-label{display:block;font-weight:bold;margin:14px 0 6px}
-input,select,textarea,button{font:inherit;width:100%;padding:12px;border-radius:8px}
+label{
+display:block;
+font-weight:bold;
+margin:14px 0 6px
+}
+input,select,textarea,button{
+font:inherit;
+width:100%;
+padding:12px;
+border-radius:8px
+}
 input,select,textarea{border:1px solid #aaa}
-button{background:#1d4ed8;color:white;border:0;margin-top:16px;cursor:pointer}
+button{
+background:#1d4ed8;
+color:white;
+border:0;
+margin-top:16px;
+cursor:pointer
+}
 button:disabled{opacity:.6}
-.fee{background:#dbeafe;padding:14px;text-align:center;border-radius:10px}
-#message{margin-top:14px;text-align:center;overflow-wrap:anywhere}
+.fee{
+background:#dbeafe;
+padding:14px;
+text-align:center;
+border-radius:10px;
+font-weight:bold
+}
+#message{
+margin-top:14px;
+text-align:center;
+overflow-wrap:anywhere;
+padding:10px;
+border-radius:8px
+}
 </style>
 </head>
+
 <body>
 
 <header>
@@ -29,15 +74,22 @@ button:disabled{opacity:.6}
 </header>
 
 <main>
+
 <form id="professionalForm">
+
 <h2>व्यावसायिक नोंदणी</h2>
-<div class="fee">नियोजित सदस्यत्व फी ₹149 / 3 महिने</div>
+
+<div class="fee">
+नियोजित सदस्यत्व फी ₹149 / 3 महिने
+<br>
+<small>Admin मंजुरीनंतर सदस्यत्व सक्रिय होईल.</small>
+</div>
 
 <label for="name">पूर्ण नाव</label>
-<input id="name" required>
+<input id="name" type="text" maxlength="100" required>
 
 <label for="businessName">व्यवसायाचे नाव</label>
-<input id="businessName" required>
+<input id="businessName" type="text" maxlength="100" required>
 
 <label for="profession">व्यवसाय प्रकार</label>
 <select id="profession" required>
@@ -57,81 +109,163 @@ button:disabled{opacity:.6}
 </select>
 
 <label for="mobile">मोबाईल नंबर</label>
-<input id="mobile" type="tel" inputmode="numeric" pattern="[0-9]{10}" maxlength="10" required>
+<input
+id="mobile"
+type="tel"
+inputmode="numeric"
+pattern="[0-9]{10}"
+maxlength="10"
+minlength="10"
+required
+placeholder="10 अंकी मोबाईल नंबर"
+>
 
 <label for="village">गाव</label>
-<input id="village" required>
+<input id="village" type="text" maxlength="100" required>
 
 <label for="taluka">तालुका</label>
-<input id="taluka" value="वणी" required>
+<input id="taluka" type="text" value="वणी" required>
 
 <label for="district">जिल्हा</label>
-<input id="district" value="यवतमाळ" required>
+<input id="district" type="text" value="यवतमाळ" required>
 
 <label for="address">पत्ता</label>
-<textarea id="address" rows="3" required></textarea>
+<textarea id="address" rows="3" maxlength="500" required></textarea>
 
 <label for="experience">अनुभव (वर्षे)</label>
-<input id="experience" type="number" min="0" step="1" required>
+<input
+id="experience"
+type="number"
+min="0"
+max="100"
+step="1"
+required
+>
 
 <label for="email">ई-मेल</label>
-<input id="email" type="email" autocomplete="email" required>
+<input
+id="email"
+type="email"
+autocomplete="email"
+required
+>
 
 <label for="password">पासवर्ड</label>
-<input id="password" type="password" minlength="6" autocomplete="new-password" required>
+<input
+id="password"
+type="password"
+minlength="6"
+autocomplete="new-password"
+required
+>
 
-<button id="submitBtn" type="submit">नोंदणी करा</button>
-<div id="message" role="status"></div>
+<button id="submitBtn" type="submit">
+नोंदणी करा
+</button>
+
+<div id="message" role="status" aria-live="polite"></div>
+
 </form>
 </main>
 
 <script type="module">
+
 import {auth,db} from "./firebase-config.js";
 
 import {
 createUserWithEmailAndPassword,
-signOut
+signOut,
+deleteUser
 } from "https://www.gstatic.com/firebasejs/11.6.0/firebase-auth.js";
 
 import {
-doc,setDoc,serverTimestamp
+doc,
+setDoc,
+serverTimestamp
 } from "https://www.gstatic.com/firebasejs/11.6.0/firebase-firestore.js";
 
 const form=document.getElementById("professionalForm");
 const btn=document.getElementById("submitBtn");
 const message=document.getElementById("message");
-const val=id=>document.getElementById(id).value.trim();
+
+const val=id=>{
+return document.getElementById(id).value.trim();
+};
+
+let busy=false;
+
+function showMessage(text,color){
+message.style.color=color;
+message.textContent=text;
+}
 
 form.addEventListener("submit",async e=>{
+
 e.preventDefault();
+
+if(busy)return;
 
 if(!form.reportValidity())return;
 
+// मोबाईल तपासणी
+const mobile=val("mobile");
+
+if(!/^[0-9]{10}$/.test(mobile)){
+showMessage("योग्य 10 अंकी मोबाईल नंबर टाका.","red");
+return;
+}
+
+// अनुभव तपासणी
+const experience=Number(val("experience"));
+
+if(
+!Number.isInteger(experience) ||
+experience<0 ||
+experience>100
+){
+showMessage("अनुभव 0 ते 100 वर्षांच्या दरम्यान टाका.","red");
+return;
+}
+
+// आधीपासून लॉगिन असल्यास नवीन खाते तयार करू नका
+if(auth.currentUser){
+showMessage("आधीचे खाते Logout करा. त्यानंतर नोंदणी करा.","red");
+return;
+}
+
+busy=true;
 btn.disabled=true;
-message.style.color="#1d4ed8";
-message.textContent="नोंदणी सुरू आहे...";
+btn.textContent="नोंदणी सुरू आहे...";
+
+showMessage("तुमची माहिती सेव्ह होत आहे...","#1d4ed8");
 
 let newUser=null;
 
 try{
+
+const email=val("email").toLowerCase();
+
 const result=await createUserWithEmailAndPassword(
 auth,
-val("email"),
+email,
 val("password")
 );
 
 newUser=result.user;
 
-await setDoc(doc(db,"professionals",newUser.uid),{
+// Firestore मध्ये व्यावसायिक माहिती सेव्ह
+await setDoc(
+doc(db,"professionals",newUser.uid),
+{
 name:val("name"),
 businessName:val("businessName"),
 profession:val("profession"),
-mobile:val("mobile"),
+mobile:mobile,
 village:val("village"),
 taluka:val("taluka"),
 district:val("district"),
 address:val("address"),
-experience:Number(val("experience")),
+experience:experience,
 email:newUser.email,
 role:"professional",
 approval:"pending",
@@ -139,34 +273,83 @@ membership:"pending",
 plannedFee:149,
 durationMonths:3,
 createdAt:serverTimestamp()
-});
+}
+);
 
+// नोंदणीनंतर Logout
 await signOut(auth);
 
-message.style.color="green";
-message.textContent="नोंदणी यशस्वी झाली! Admin मंजुरी मिळाल्यानंतर पुढील प्रक्रिया करता येईल.";
+showMessage(
+"नोंदणी यशस्वी झाली! Admin मंजुरी मिळाल्यानंतर आणि सदस्यत्व सक्रिय झाल्यानंतर Login करता येईल.",
+"green"
+);
 
 form.reset();
-form.querySelectorAll("input,select,textarea").forEach(el=>el.disabled=true);
+
+form.querySelectorAll("input,select,textarea").forEach(el=>{
+el.disabled=true;
+});
+
 btn.textContent="नोंदणी पूर्ण";
 
 }catch(error){
-console.error(error);
-message.style.color="red";
-message.textContent="नोंदणी पूर्ण झाली नाही: "+error.message;
 
+console.error("Professional Registration Error:",error);
+
+// Firestore मध्ये सेव्ह करताना त्रुटी आल्यास
+// नवीन Auth खाते हटवण्याचा प्रयत्न
 if(newUser){
+
+try{
+
+await deleteUser(newUser);
+
+}catch(deleteError){
+
+console.error("Auth account cleanup error:",deleteError);
+
 try{
 await signOut(auth);
 }catch(signOutError){
 console.error(signOutError);
 }
+
 }
+
+}
+
+let errorText="नोंदणी पूर्ण झाली नाही. कृपया पुन्हा प्रयत्न करा.";
+
+if(error.code==="auth/email-already-in-use"){
+errorText="हा ई-मेल आधीच नोंदणीकृत आहे.";
+}
+else if(error.code==="auth/invalid-email"){
+errorText="ई-मेल योग्य नाही.";
+}
+else if(error.code==="auth/weak-password"){
+errorText="पासवर्ड किमान 6 अक्षरांचा असावा.";
+}
+else if(error.code==="auth/network-request-failed"){
+errorText="इंटरनेट कनेक्शन तपासा.";
+}
+else if(error.code==="permission-denied"){
+errorText="Firestore परवानगी नाकारली. Rules तपासणे आवश्यक आहे.";
+}
+else if(error.code==="auth/too-many-requests"){
+errorText="अनेक प्रयत्न झाले. थोड्या वेळाने पुन्हा प्रयत्न करा.";
+}
+
+showMessage(errorText,"red");
 
 btn.disabled=false;
-}
-});
-</script>
+btn.textContent="नोंदणी करा";
 
+}finally{
+busy=false;
+}
+
+});
+
+</script>
 </body>
 </html>
