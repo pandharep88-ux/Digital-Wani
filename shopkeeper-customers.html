@@ -98,9 +98,28 @@ let currentUser=null;
 let bills=[];
 let payments=[];
 let customers=[];
+let accessAllowed=false;
 
 function money(value){
  return "₹"+Number(value||0).toFixed(2);
+}
+
+function isMembershipExpired(endDate){
+ if(!endDate || typeof endDate.toDate!=="function") return true;
+ return endDate.toDate().getTime()<Date.now();
+}
+
+async function checkMembership(user){
+ const profile=await getDoc(doc(db,"shopkeepers",user.uid));
+
+ if(!profile.exists())return false;
+
+ const data=profile.data();
+
+ return data.role==="shopkeeper"
+  &&data.approval==="approved"
+  &&data.membership==="active"
+  &&!isMembershipExpired(data.membershipEnd);
 }
 
 function getCustomerKey(b){
@@ -109,6 +128,18 @@ function getCustomerKey(b){
 
  const name=String(b.customerName||"").trim().toLowerCase();
  return "N:"+name;
+}
+
+function getPaidForBill(billId){
+ return payments
+  .filter(p=>p.billId===billId)
+  .reduce((sum,p)=>sum+Number(p.amount||0),0);
+}
+
+function getBillDue(bill){
+ const originalDue=Math.max(0,Number(bill.balance||0));
+ const collected=getPaidForBill(bill.id);
+ return Math.max(0,originalDue-collected);
 }
 
 function buildCustomers(){
@@ -125,46 +156,35 @@ function buildCustomers(){
     bills:[],
     sales:0,
     received:0,
-    due:0,
-    creditPayments:0
+    due:0
    });
   }
 
   const c=map.get(key);
 
-  if(!c.name&&b.customerName)c.name=b.customerName;
+  if((!c.name||c.name==="नाव उपलब्ध नाही")&&b.customerName){
+   c.name=b.customerName;
+  }
+
   if(!c.mobile&&b.mobile)c.mobile=b.mobile;
 
   c.bills.push(b);
   c.sales+=Number(b.total||0);
   c.received+=Number(b.received||0);
-  c.due+=Math.max(0,Number(b.balance||0));
- });
-
- const billKeyMap=new Map();
-
- bills.forEach(b=>{
-  billKeyMap.set(b.id,getCustomerKey(b));
- });
-
- payments.forEach(p=>{
-  const key=billKeyMap.get(p.billId);
-
-  if(!key)return;
-
-  const c=map.get(key);
-
-  if(c){
-   c.creditPayments+=Number(p.amount||0);
-   c.received+=Number(p.amount||0);
-  }
+  c.due+=getBillDue(b);
  });
 
  customers=[...map.values()].map(c=>{
-  c.due=Math.max(0,c.due-c.creditPayments);
+  const billIds=new Set(c.bills.map(b=>b.id));
+
+  const creditPayments=payments
+   .filter(p=>billIds.has(p.billId))
+   .reduce((sum,p)=>sum+Number(p.amount||0),0);
+
+  c.received+=creditPayments;
+
   return c;
  }).sort((a,b)=>a.name.localeCompare(b.name,"mr"));
-
 }
 
 function render(){
@@ -233,13 +253,15 @@ function render(){
   if(c.mobile){
    const phone=c.mobile.replace(/\D/g,"");
 
-   const whatsapp=document.createElement("a");
-   whatsapp.className="linkbtn green";
-   whatsapp.textContent="WhatsApp संपर्क";
-   whatsapp.href="https://wa.me/91"+phone;
-   whatsapp.target="_blank";
-   whatsapp.rel="noopener noreferrer";
-   box.appendChild(whatsapp);
+   if(phone){
+    const whatsapp=document.createElement("a");
+    whatsapp.className="linkbtn green";
+    whatsapp.textContent="WhatsApp संपर्क";
+    whatsapp.href="https://wa.me/91"+phone;
+    whatsapp.target="_blank";
+    whatsapp.rel="noopener noreferrer";
+    box.appendChild(whatsapp);
+   }
   }
 
   const history=document.createElement("button");
@@ -283,13 +305,21 @@ function showHistory(customer){
    ["तारीख",b.date||"-"],
    ["एकूण",money(b.total)],
    ["बिलावर जमा",money(b.received)],
-   ["बिलावर बाकी",money(b.balance)]
+   ["नंतर जमा",money(getPaidForBill(b.id))],
+   ["सध्याची बाकी",money(getBillDue(b))]
   ];
 
   fields.forEach(([label,value])=>{
    const line=document.createElement("div");
    line.className="row";
-   line.textContent=label+": "+value;
+
+   const left=document.createElement("span");
+   left.textContent=label;
+
+   const right=document.createElement("strong");
+   right.textContent=value;
+
+   line.append(left,right);
    row.appendChild(line);
   });
 
@@ -302,12 +332,13 @@ function showHistory(customer){
  close.addEventListener("click",()=>box.remove());
  box.appendChild(close);
 
- const list=$("customerList");
- list.prepend(box);
+ $("customerList").prepend(box);
  box.scrollIntoView({behavior:"smooth",block:"start"});
 }
 
 async function loadData(){
+ if(!accessAllowed)return;
+
  try{
   const billQuery=query(
    collection(db,"shopkeeperBills"),
@@ -351,24 +382,21 @@ onAuthStateChanged(auth,async user=>{
  currentUser=user;
 
  try{
-  const profile=await getDoc(doc(db,"shopkeepers",user.uid));
+  const valid=await checkMembership(user);
 
-  if(!profile.exists()){
-   $("status").textContent="दुकानदाराची माहिती सापडली नाही.";
+  if(!valid){
+   accessAllowed=false;
+   $("status").textContent="Admin मंजुरी आणि वैध सक्रिय सदस्यत्व आवश्यक आहे. लॉगिन पेजवर जात आहात...";
+   location.replace("shopkeeper-login.html");
    return;
   }
 
-  const data=profile.data();
-
-  if(data.approval!=="approved"||data.membership!=="active"){
-   $("status").textContent="Admin मंजुरी आणि सक्रिय सदस्यत्व आवश्यक आहे.";
-   return;
-  }
-
+  accessAllowed=true;
   await loadData();
 
  }catch(error){
   console.error(error);
+  accessAllowed=false;
   $("status").textContent="माहिती मिळवताना अडचण आली.";
  }
 });
