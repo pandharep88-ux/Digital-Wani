@@ -4,7 +4,9 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#9a3412">
 <title>कामाचे दिवस व मजुरी | Digital Wani</title>
+
 <style>
 *{box-sizing:border-box}
 body{margin:0;font-family:Arial,sans-serif;background:#fff7ed;color:#431407}
@@ -20,11 +22,16 @@ button:disabled{opacity:.5;cursor:not-allowed}
 .stat b{display:block;font-size:20px;color:#9a3412;margin-top:5px}
 .record{border:1px solid #fed7aa;border-radius:10px;padding:14px;margin:12px 0}
 .record h3{margin:0 0 8px}
-.info{line-height:1.8;font-size:14px}
+.info{line-height:1.8;font-size:14px;overflow-wrap:anywhere}
 #message{display:none;padding:12px;border-radius:8px;margin-top:12px}
-@media(max-width:500px){.grid{grid-template-columns:1fr 1fr}}
+@media(max-width:500px){
+ main{padding:10px}
+ .card{padding:14px}
+ .stat b{font-size:18px}
+}
 </style>
 </head>
+
 <body>
 
 <header>
@@ -33,10 +40,12 @@ button:disabled{opacity:.5;cursor:not-allowed}
 </header>
 
 <main>
+
 <a class="back" href="worker-dashboard.html">← Dashboard</a>
 
 <div class="card">
 <h3>💰 मजुरीचा हिशोब</h3>
+
 <div class="grid">
 <div class="stat">एकूण मजुरी<b id="total">₹0</b></div>
 <div class="stat">मिळालेले पैसे<b id="paid">₹0</b></div>
@@ -45,10 +54,11 @@ button:disabled{opacity:.5;cursor:not-allowed}
 </div>
 </div>
 
-<div class="card">
+<div class="card" id="formCard">
 <h3>नवीन कामाची नोंद</h3>
 
 <form id="wageForm">
+
 <label>कामाचे नाव</label>
 <input id="workName" required maxlength="100" placeholder="उदा. घर बांधकाम">
 
@@ -76,7 +86,9 @@ button:disabled{opacity:.5;cursor:not-allowed}
 <p id="calculation">एकूण: ₹0 | बाकी: ₹0</p>
 
 <button type="submit" id="saveBtn" disabled>नोंद जतन करा</button>
+
 <div id="message"></div>
+
 </form>
 </div>
 
@@ -84,9 +96,11 @@ button:disabled{opacity:.5;cursor:not-allowed}
 <h3>माझ्या मजुरीच्या नोंदी</h3>
 <div id="records">खाते तपासले जात आहे...</div>
 </div>
+
 </main>
 
 <script type="module">
+
 import {auth,db} from "./firebase-config.js";
 
 import {
@@ -94,8 +108,14 @@ import {
 } from "https://www.gstatic.com/firebasejs/11.6.0/firebase-auth.js";
 
 import {
- doc,getDoc,collection,query,where,getDocs,
- addDoc,serverTimestamp
+ doc,
+ getDoc,
+ collection,
+ query,
+ where,
+ getDocs,
+ addDoc,
+ serverTimestamp
 } from "https://www.gstatic.com/firebasejs/11.6.0/firebase-firestore.js";
 
 const $=id=>document.getElementById(id);
@@ -112,8 +132,11 @@ function money(n){
 
 function safe(value){
  return String(value??"").replace(/[&<>"']/g,ch=>({
-  "&":"&amp;","<":"&lt;",">":"&gt;",
-  '"':"&quot;","'":"&#039;"
+  "&":"&amp;",
+  "<":"&lt;",
+  ">":"&gt;",
+  '"':"&quot;",
+  "'":"&#039;"
  }[ch]));
 }
 
@@ -125,6 +148,7 @@ function showMessage(text,success=false){
 }
 
 function calculate(){
+
  const days=Number($("workDays").value)||0;
  const rate=Number($("dailyWage").value)||0;
  const paid=Number($("paidAmount").value)||0;
@@ -141,7 +165,11 @@ function calculate(){
 });
 
 function updateStats(items){
- let total=0,paid=0,due=0,days=0;
+
+ let total=0;
+ let paid=0;
+ let due=0;
+ let days=0;
 
  items.forEach(x=>{
   total+=Number(x.total)||0;
@@ -156,7 +184,17 @@ function updateStats(items){
  $("days").textContent=days;
 }
 
+function isMembershipExpired(endDate){
+
+ if(!endDate || typeof endDate.toDate!=="function"){
+  return true;
+ }
+
+ return endDate.toDate().getTime()<Date.now();
+}
+
 async function loadRecords(){
+
  const q=query(
   collection(db,"workerWages"),
   where("workerId","==",currentUser.uid)
@@ -184,11 +222,13 @@ async function loadRecords(){
  $("records").innerHTML="";
 
  items.forEach(item=>{
+
   const div=document.createElement("div");
   div.className="record";
 
   div.innerHTML=`
    <h3>${safe(item.workName)}</h3>
+
    <div class="info">
     <b>व्यवसाय / मालक:</b> ${safe(item.businessName)}<br>
     <b>गाव:</b> ${safe(item.village)}<br>
@@ -203,10 +243,21 @@ async function loadRecords(){
   `;
 
   $("records").appendChild(div);
+
  });
 }
 
+function blockAccount(message){
+
+ accountVerified=false;
+ $("saveBtn").disabled=true;
+ $("formCard").style.display="none";
+ $("records").textContent=message;
+
+}
+
 onAuthStateChanged(auth,async user=>{
+
  accountVerified=false;
  currentUser=null;
  $("saveBtn").disabled=true;
@@ -219,21 +270,37 @@ onAuthStateChanged(auth,async user=>{
  currentUser=user;
 
  try{
+
   const snap=await getDoc(doc(db,"workers",user.uid));
 
-  if(!snap.exists()||snap.data().role!=="worker"){
-   $("records").textContent="मजूर खाते उपलब्ध नाही.";
-   $("wageForm").style.display="none";
+  if(!snap.exists() || snap.data().role!=="worker"){
+
+   blockAccount("मजूर खाते उपलब्ध नाही.");
    return;
+
   }
 
   const p=snap.data();
 
-  if(p.approval!=="approved"||p.membership!=="active"){
-   $("records").textContent=
-    "Admin मंजुरी आणि Active सदस्यत्व आवश्यक आहे.";
-   $("saveBtn").disabled=true;
+  if(p.approval!=="approved"){
+
+   blockAccount("Admin मंजुरी मिळालेली नाही.");
    return;
+
+  }
+
+  if(p.membership!=="active"){
+
+   blockAccount("तुमचे सदस्यत्व Active नाही.");
+   return;
+
+  }
+
+  if(isMembershipExpired(p.membershipEnd)){
+
+   blockAccount("तुमच्या सदस्यत्वाची मुदत संपली आहे. कृपया सदस्यत्व नूतनीकरण करा.");
+   return;
+
   }
 
   accountVerified=true;
@@ -242,64 +309,97 @@ onAuthStateChanged(auth,async user=>{
   await loadRecords();
 
  }catch(error){
+
   console.error(error);
-  $("records").textContent=
-   "माहिती लोड झाली नाही. कृपया नंतर पुन्हा प्रयत्न करा.";
-  accountVerified=false;
-  $("saveBtn").disabled=true;
+
+  blockAccount(
+   "माहिती लोड झाली नाही. कृपया नंतर पुन्हा प्रयत्न करा."
+  );
+
  }
+
 });
 
 $("wageForm").addEventListener("submit",async e=>{
+
  e.preventDefault();
 
- if(!currentUser||!accountVerified||saving){
+ if(!currentUser || !accountVerified || saving){
+
   showMessage("तुमचे खाते तपासलेले नाही. नोंद जतन करता येणार नाही.");
   return;
+
  }
 
  const workName=$("workName").value.trim();
  const businessName=$("businessName").value.trim();
  const village=$("village").value.trim();
  const workDate=$("workDate").value;
+
  const workDays=Number($("workDays").value);
  const dailyWage=Number($("dailyWage").value);
  const paid=Number($("paidAmount").value);
+
  const details=$("details").value.trim();
 
  const total=Number((workDays*dailyWage).toFixed(2));
  const due=Number((total-paid).toFixed(2));
 
- if(!workName||!businessName||!village||!workDate){
+ if(!workName || !businessName || !village || !workDate){
+
   showMessage("सर्व आवश्यक माहिती भरा.");
   return;
+
  }
 
- if(!Number.isFinite(workDays)||workDays<=0||workDays>365||
-    !Number.isFinite(dailyWage)||dailyWage<=0||
-    dailyWage>1000000||
-    !Number.isFinite(paid)||paid<0||paid>total){
+ if(
+  !Number.isFinite(workDays) ||
+  workDays<=0 ||
+  workDays>365 ||
+
+  !Number.isFinite(dailyWage) ||
+  dailyWage<=0 ||
+  dailyWage>1000000 ||
+
+  !Number.isFinite(paid) ||
+  paid<0 ||
+  paid>total ||
+
+  !Number.isFinite(total) ||
+  total<=0
+ ){
+
   showMessage("कामाचे दिवस, मजुरी किंवा मिळालेली रक्कम तपासा.");
   return;
+
  }
 
  saving=true;
  $("saveBtn").disabled=true;
 
  try{
+
+  // Save wage record
   await addDoc(collection(db,"workerWages"),{
+
    workerId:currentUser.uid,
+
    workName:workName,
    businessName:businessName,
    village:village,
+
    workDate:workDate,
    workDays:workDays,
+
    dailyWage:dailyWage,
    total:total,
    paid:paid,
    due:due,
+
    details:details,
+
    createdAt:serverTimestamp()
+
   });
 
   showMessage("मजुरीची नोंद यशस्वीपणे जतन झाली.",true);
@@ -310,15 +410,23 @@ $("wageForm").addEventListener("submit",async e=>{
   await loadRecords();
 
  }catch(error){
+
   console.error(error);
+
   showMessage("नोंद जतन झाली नाही. कृपया पुन्हा प्रयत्न करा.");
+
  }finally{
+
   saving=false;
   $("saveBtn").disabled=!accountVerified;
+
  }
+
 });
 
 calculate();
+
 </script>
+
 </body>
 </html>
