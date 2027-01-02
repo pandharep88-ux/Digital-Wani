@@ -1,3 +1,4 @@
+
 <!DOCTYPE html>
 <html lang="mr">
 <head>
@@ -50,16 +51,22 @@ a{color:#c2410c;text-decoration:none}
 
 <script type="module">
 import {auth,db} from "./firebase-config.js";
+
 import {
 signInWithEmailAndPassword,
 sendPasswordResetEmail,
 onAuthStateChanged,
 signOut
 } from "https://www.gstatic.com/firebasejs/11.6.0/firebase-auth.js";
-import {doc,getDoc} from "https://www.gstatic.com/firebasejs/11.6.0/firebase-firestore.js";
+
+import {
+doc,
+getDoc
+} from "https://www.gstatic.com/firebasejs/11.6.0/firebase-firestore.js";
 
 const $=id=>document.getElementById(id);
 let busy=false;
+let checkingSession=false;
 
 function message(text,type="error"){
 $("message").textContent=text;
@@ -79,22 +86,55 @@ const errors={
 return errors[code]||"लॉगिन करता आले नाही. कृपया माहिती तपासा.";
 }
 
-onAuthStateChanged(auth,async user=>{
-if(!user)return;
-try{
+async function checkWorker(user){
 const snap=await getDoc(doc(db,"workers",user.uid));
-if(!snap.exists()||snap.data().role!=="worker"){
-await signOut(auth);
-return;
+
+if(!snap.exists() || snap.data().role!=="worker"){
+return {ok:false,message:"मजूर खाते सापडले नाही. योग्य खाते वापरा."};
 }
+
+const p=snap.data();
+
+if(p.approval!=="approved"){
+if(p.approval==="rejected"){
+return {ok:false,message:"तुमची नोंदणी नामंजूर झाली आहे. Admin शी संपर्क करा."};
+}
+return {ok:false,message:"तुमची नोंदणी Admin कडून मंजूर झालेली नाही."};
+}
+
+if(p.membership!=="active"){
+return {ok:false,message:"तुमचे सदस्यत्व सक्रिय नाही. कृपया Admin शी संपर्क करा."};
+}
+
+return {ok:true};
+}
+
+// आधीपासून लॉगिन असलेल्या खात्याचीही पूर्ण तपासणी
+onAuthStateChanged(auth,async user=>{
+if(!user || checkingSession || busy)return;
+
+checkingSession=true;
+
+try{
+const result=await checkWorker(user);
+
+if(result.ok){
 location.href="worker-dashboard.html";
+}else{
+await signOut(auth);
+message(result.message);
+}
 }catch(e){
-message("खाते तपासता आले नाही. पुन्हा प्रयत्न करा.");
+console.error(e);
+message("खाते तपासता आले नाही. इंटरनेट तपासा आणि पुन्हा प्रयत्न करा.");
+}finally{
+checkingSession=false;
 }
 });
 
 $("loginForm").addEventListener("submit",async e=>{
 e.preventDefault();
+
 if(busy)return;
 
 busy=true;
@@ -103,40 +143,24 @@ $("loginBtn").textContent="तपासत आहे...";
 
 try{
 const result=await signInWithEmailAndPassword(
-auth,$("email").value.trim(),$("password").value
+auth,
+$("email").value.trim(),
+$("password").value
 );
 
-const snap=await getDoc(doc(db,"workers",result.user.uid));
+const check=await checkWorker(result.user);
 
-if(!snap.exists()||snap.data().role!=="worker"){
+if(!check.ok){
 await signOut(auth);
-throw new Error("PROFILE_NOT_FOUND");
-}
-
-const p=snap.data();
-
-if(p.approval!=="approved"){
-await signOut(auth);
-throw new Error(p.approval==="rejected"?
-"तुमची नोंदणी नामंजूर झाली आहे. Admin शी संपर्क करा.":
-"तुमची नोंदणी Admin कडून मंजूर झालेली नाही.");
-}
-
-if(p.membership!=="active"){
-await signOut(auth);
-throw new Error("तुमचे सदस्यत्व सक्रिय नाही. कृपया Admin शी संपर्क करा.");
+message(check.message);
+return;
 }
 
 location.href="worker-dashboard.html";
 
 }catch(e){
-if(e.message==="PROFILE_NOT_FOUND"){
-message("मजूर खाते सापडले नाही. योग्य खाते वापरा.");
-}else if(e.message.startsWith("तुमची")||e.message.startsWith("तुमचे")){
-message(e.message);
-}else{
+console.error(e);
 message(friendlyError(e.code));
-}
 }finally{
 busy=false;
 $("loginBtn").disabled=false;
@@ -146,10 +170,11 @@ $("loginBtn").textContent="लॉगिन करा";
 
 $("forgot").addEventListener("click",async e=>{
 e.preventDefault();
+
 const email=$("email").value.trim();
 
 if(!email){
-message("आधी ईमेल भरा आणि नंतर पासवर्ड Reset वर क्लिक करा.");
+message("आधी ईमेल भरा आणि नंतर पासवर्ड विसरलात यावर क्लिक करा.");
 return;
 }
 
