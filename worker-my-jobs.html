@@ -4,7 +4,9 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#075985">
 <title>माझे अर्ज | Digital Wani</title>
+
 <style>
 *{box-sizing:border-box}
 body{margin:0;font-family:Arial,sans-serif;background:#f1f5f9;color:#172033}
@@ -12,17 +14,18 @@ header{background:linear-gradient(135deg,#075985,#0284c7);color:white;padding:20
 main{max-width:850px;margin:auto;padding:15px}
 .top{display:flex;gap:10px;flex-wrap:wrap;margin:15px 0}
 button,.back{border:0;border-radius:8px;padding:11px 15px;background:#075985;color:white;cursor:pointer;text-decoration:none}
-button:disabled{opacity:.6}
+button:disabled{opacity:.6;cursor:not-allowed}
 #status{padding:12px;background:#e0f2fe;border-radius:8px;margin:12px 0;line-height:1.6}
 .card{background:white;padding:17px;border-radius:12px;margin:12px 0;box-shadow:0 2px 8px #0001}
 .card h3{margin:0 0 10px;color:#075985}
-.info{line-height:1.9;font-size:14px}
+.info{line-height:1.9;font-size:14px;overflow-wrap:anywhere}
 .badge{display:inline-block;padding:6px 10px;border-radius:20px;font-size:12px;font-weight:bold}
 .pending{background:#fef3c7;color:#92400e}
 .accepted{background:#dcfce7;color:#166534}
 .rejected{background:#fee2e2;color:#991b1b}
 </style>
 </head>
+
 <body>
 
 <header>
@@ -31,14 +34,16 @@ button:disabled{opacity:.6}
 </header>
 
 <main>
+
 <div class="top">
 <a class="back" href="worker-dashboard.html">← Dashboard</a>
 <a class="back" href="worker-available-jobs.html">उपलब्ध कामे</a>
-<button id="refreshBtn">↻ Refresh</button>
+<button id="refreshBtn" type="button">↻ Refresh</button>
 </div>
 
 <div id="status">अर्ज लोड होत आहेत...</div>
 <div id="applications"></div>
+
 </main>
 
 <script type="module">
@@ -49,7 +54,12 @@ import {
 } from "https://www.gstatic.com/firebasejs/11.6.0/firebase-auth.js";
 
 import {
- doc,getDoc,collection,query,where,getDocs
+ doc,
+ getDoc,
+ collection,
+ query,
+ where,
+ getDocs
 } from "https://www.gstatic.com/firebasejs/11.6.0/firebase-firestore.js";
 
 const statusBox=document.getElementById("status");
@@ -57,14 +67,41 @@ const listBox=document.getElementById("applications");
 const refreshBtn=document.getElementById("refreshBtn");
 
 let currentUser=null;
-let authorized=false;
-let loading=false;
+let authReady=false;
+let requestNumber=0;
 
 function safe(value){
  return String(value??"").replace(/[&<>"']/g,ch=>({
- "&":"&amp;","<":"&lt;",">":"&gt;",
- '"':"&quot;","'":"&#039;"
+  "&":"&amp;",
+  "<":"&lt;",
+  ">":"&gt;",
+  '"':"&quot;",
+  "'":"&#039;"
  }[ch]));
+}
+
+function getMembershipEndDate(value){
+ if(!value || typeof value.toDate!=="function"){
+  return null;
+ }
+
+ const date=value.toDate();
+
+ if(!(date instanceof Date)||isNaN(date.getTime())){
+  return null;
+ }
+
+ return date;
+}
+
+function hasValidMembership(worker){
+ const endDate=getMembershipEndDate(worker.membershipEnd);
+
+ return worker.role==="worker"
+  && worker.approval==="approved"
+  && worker.membership==="active"
+  && endDate!==null
+  && endDate.getTime()>=Date.now();
 }
 
 function statusInfo(value){
@@ -73,69 +110,113 @@ function statusInfo(value){
   accepted:["अर्ज स्वीकारला","accepted"],
   rejected:["अर्ज नाकारला","rejected"]
  };
+
  return map[value]||["स्थिती उपलब्ध नाही","pending"];
 }
 
+async function checkWorkerAccess(user){
+ const profile=await getDoc(doc(db,"workers",user.uid));
+
+ if(!profile.exists()){
+  return false;
+ }
+
+ return hasValidMembership(profile.data());
+}
+
 onAuthStateChanged(auth,async user=>{
+
+ const myRequest=++requestNumber;
+
  if(!user){
+  currentUser=null;
+  authReady=false;
   location.href="worker-login.html";
   return;
  }
 
- if(loading)return;
- loading=true;
  currentUser=user;
- authorized=false;
+ authReady=true;
+
+ statusBox.textContent="आपले खाते तपासत आहोत...";
+ listBox.innerHTML="";
 
  try{
-  const profile=await getDoc(doc(db,"workers",user.uid));
 
-  if(!profile.exists()||profile.data().role!=="worker"){
-   statusBox.textContent="मजूर खाते उपलब्ध नाही.";
-   location.href="worker-login.html";
+  const allowed=await checkWorkerAccess(user);
+
+  if(myRequest!==requestNumber || auth.currentUser?.uid!==user.uid){
    return;
   }
 
-  const p=profile.data();
-
-  if(p.approval!=="approved"){
-   statusBox.textContent="Admin मंजुरी मिळाल्यानंतर अर्ज पाहता येतील.";
+  if(!allowed){
+   statusBox.textContent=
+    "अर्ज पाहण्यासाठी Admin मंजुरी आणि वैध Active सदस्यत्व आवश्यक आहे.";
    return;
   }
 
-  if(p.membership!=="active"){
-   statusBox.textContent="अर्ज पाहण्यासाठी सदस्यत्व Active असणे आवश्यक आहे.";
-   return;
-  }
-
-  authorized=true;
   await loadApplications();
 
  }catch(error){
+
   console.error(error);
-  statusBox.textContent="माहिती लोड झाली नाही. कृपया पुन्हा प्रयत्न करा.";
- }finally{
-  loading=false;
+
+  if(myRequest!==requestNumber)return;
+
+  statusBox.textContent=
+   "माहिती लोड झाली नाही. कृपया पुन्हा प्रयत्न करा.";
  }
 });
 
 async function loadApplications(){
- if(!currentUser||!authorized)return;
+
+ if(!authReady || !currentUser ||
+    auth.currentUser?.uid!==currentUser.uid){
+  statusBox.textContent="कृपया लॉगिन करा.";
+  return;
+ }
+
+ const user=currentUser;
+ const myRequest=++requestNumber;
 
  refreshBtn.disabled=true;
- statusBox.textContent="आपले अर्ज शोधत आहोत...";
+ statusBox.textContent="आपले सदस्यत्व तपासत आहोत...";
  listBox.innerHTML="";
 
  try{
+
+  // प्रत्येक वेळी सदस्यत्वाची मुदत तपासा
+  const allowed=await checkWorkerAccess(user);
+
+  if(myRequest!==requestNumber ||
+     auth.currentUser?.uid!==user.uid){
+   return;
+  }
+
+  if(!allowed){
+   statusBox.textContent=
+    "आपले सदस्यत्व संपले आहे किंवा खाते मंजूर नाही. Admin शी संपर्क करा.";
+   listBox.innerHTML="";
+   return;
+  }
+
+  statusBox.textContent="आपले अर्ज शोधत आहोत...";
+
   const q=query(
    collection(db,"jobApplications"),
-   where("workerId","==",currentUser.uid)
+   where("workerId","==",user.uid)
   );
 
   const result=await getDocs(q);
 
+  if(myRequest!==requestNumber ||
+     auth.currentUser?.uid!==user.uid){
+   return;
+  }
+
   if(result.empty){
-   statusBox.textContent="आपण अद्याप कोणत्याही कामासाठी अर्ज केलेला नाही.";
+   statusBox.textContent=
+    "आपण अद्याप कोणत्याही कामासाठी अर्ज केलेला नाही.";
    return;
   }
 
@@ -153,6 +234,7 @@ async function loadApplications(){
   statusBox.textContent="एकूण अर्ज: "+items.length;
 
   items.forEach(item=>{
+
    const [label,css]=statusInfo(item.status);
 
    const date=item.appliedAt?.toDate
@@ -163,32 +245,43 @@ async function loadApplications(){
    div.className="card";
 
    div.innerHTML=`
-    <h3>${safe(item.jobTitle)}</h3>
+    <h3>${safe(item.jobTitle||"कामाचे नाव उपलब्ध नाही")}</h3>
+
     <div class="info">
      <b>व्यवसाय:</b> ${safe(item.businessName)}<br>
      <b>गाव:</b> ${safe(item.village)}<br>
      <b>अर्ज तारीख:</b> ${safe(date)}<br>
      <b>आपला संदेश:</b> ${safe(item.message||"—")}
     </div>
-    <p><span class="badge ${css}">${safe(label)}</span></p>
+
+    <p>
+     <span class="badge ${css}">${safe(label)}</span>
+    </p>
    `;
 
    listBox.appendChild(div);
   });
 
  }catch(error){
+
   console.error(error);
+
+  if(myRequest!==requestNumber)return;
 
   statusBox.textContent=error.code==="permission-denied"
    ?"अर्ज पाहण्याची परवानगी नाही. Firestore Rules तपासणे आवश्यक आहे."
    :"अर्ज लोड झाले नाहीत. पुन्हा प्रयत्न करा.";
 
  }finally{
-  refreshBtn.disabled=false;
+
+  if(myRequest===requestNumber){
+   refreshBtn.disabled=false;
+  }
  }
 }
 
 refreshBtn.addEventListener("click",loadApplications);
+
 </script>
 
 </body>
