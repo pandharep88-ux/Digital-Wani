@@ -103,6 +103,7 @@ let currentUser=null;
 let bills=[];
 let payments=[];
 let busy=false;
+let accessAllowed=false;
 
 function money(value){
  return "₹"+Number(value||0).toFixed(2);
@@ -110,6 +111,24 @@ function money(value){
 
 function safe(value){
  return String(value??"");
+}
+
+function isMembershipExpired(endDate){
+ if(!endDate || typeof endDate.toDate!=="function") return true;
+ return endDate.toDate().getTime()<Date.now();
+}
+
+async function checkMembership(user){
+ const profile=await getDoc(doc(db,"shopkeepers",user.uid));
+
+ if(!profile.exists())return false;
+
+ const data=profile.data();
+
+ return data.role==="shopkeeper"
+  &&data.approval==="approved"
+  &&data.membership==="active"
+  &&!isMembershipExpired(data.membershipEnd);
 }
 
 function getPaidForBill(billId){
@@ -195,7 +214,6 @@ function render(){
    const btn=document.createElement("button");
    btn.className="primary";
    btn.textContent="उधारी जमा करा";
-
    btn.addEventListener("click",()=>collectPayment(b));
 
    box.appendChild(btn);
@@ -242,7 +260,7 @@ function render(){
 }
 
 async function collectPayment(bill){
- if(busy)return;
+ if(!accessAllowed||busy)return;
 
  const due=getDue(bill);
 
@@ -252,7 +270,7 @@ async function collectPayment(bill){
  }
 
  const input=prompt(
-  "ग्राहकाकडून किती रक्कम मिळाली?\\nबाकी: "+money(due)
+  "ग्राहकाकडून किती रक्कम मिळाली?\nबाकी: "+money(due)
  );
 
  if(input===null)return;
@@ -284,11 +302,11 @@ async function collectPayment(bill){
 
  if(!confirm(
   "ग्राहक: "+(bill.customerName||"")+
-  "\\nबिल: "+(bill.billNo||"")+
-  "\\nजमा: "+money(amount)+
-  "\\nपद्धत: "+normalized+
-  "\\nनवीन बाकी: "+money(due-amount)+
-  "\\n\\nही नोंद सेव्ह करायची का?"
+  "\nबिल: "+(bill.billNo||"")+
+  "\nजमा: "+money(amount)+
+  "\nपद्धत: "+normalized+
+  "\nनवीन बाकी: "+money(due-amount)+
+  "\n\nही नोंद सेव्ह करायची का?"
  ))return;
 
  busy=true;
@@ -318,6 +336,8 @@ async function collectPayment(bill){
 }
 
 async function loadData(){
+ if(!accessAllowed)return;
+
  try{
   const billQuery=query(
    collection(db,"shopkeeperBills"),
@@ -366,24 +386,21 @@ onAuthStateChanged(auth,async user=>{
  currentUser=user;
 
  try{
-  const profile=await getDoc(doc(db,"shopkeepers",user.uid));
+  const valid=await checkMembership(user);
 
-  if(!profile.exists()){
-   $("status").textContent="दुकानदाराची माहिती सापडली नाही.";
+  if(!valid){
+   accessAllowed=false;
+   $("status").textContent="Admin मंजुरी आणि वैध सक्रिय सदस्यत्व आवश्यक आहे. लॉगिन पेजवर जात आहात...";
+   location.replace("shopkeeper-login.html");
    return;
   }
 
-  const data=profile.data();
-
-  if(data.approval!=="approved"||data.membership!=="active"){
-   $("status").textContent="Admin मंजुरी आणि सक्रिय सदस्यत्व आवश्यक आहे.";
-   return;
-  }
-
+  accessAllowed=true;
   await loadData();
 
  }catch(error){
   console.error(error);
+  accessAllowed=false;
   $("status").textContent="माहिती मिळवताना अडचण आली.";
  }
 });
