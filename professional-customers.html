@@ -1,0 +1,395 @@
+
+<!DOCTYPE html>
+<html lang="mr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#1e3a8a">
+<title>ग्राहक व्यवस्थापन | Digital Wani</title>
+
+<style>
+*{box-sizing:border-box}
+body{margin:0;font-family:Arial,sans-serif;background:#eff6ff;color:#172554}
+header{background:linear-gradient(135deg,#1e3a8a,#2563eb);color:white;text-align:center;padding:22px 15px}
+main{max-width:850px;margin:auto;padding:15px}
+.card{background:white;padding:18px;border-radius:14px;margin:14px 0;box-shadow:0 3px 12px #0001}
+h3{margin-top:0;color:#1e3a8a}
+label{display:block;margin-top:12px;font-weight:bold;font-size:14px}
+input,textarea,select{width:100%;padding:12px;margin-top:6px;border:1px solid #cbd5e1;border-radius:8px;font-size:15px}
+textarea{min-height:70px;resize:vertical}
+button{padding:12px 16px;border:0;border-radius:8px;background:#1d4ed8;color:white;font-size:15px;cursor:pointer;margin-top:12px}
+button:disabled{opacity:.6;cursor:not-allowed}
+.secondary{background:#475569}
+.customer{border:1px solid #dbeafe;padding:14px;border-radius:10px;margin:12px 0}
+.customer p{margin:7px 0;overflow-wrap:anywhere}
+.summary{display:grid;grid-template-columns:repeat(2,1fr);gap:10px}
+.summary div{background:#eff6ff;padding:12px;border-radius:9px;text-align:center}
+.summary b{display:block;font-size:19px;margin-top:5px}
+#status{padding:11px;border-radius:8px;background:#fef3c7;color:#92400e;line-height:1.5}
+.actions{display:flex;gap:8px;flex-wrap:wrap}
+a{color:#1d4ed8}
+footer{text-align:center;color:#64748b;padding:20px}
+</style>
+</head>
+
+<body>
+
+<header>
+<h2>👥 Digital Wani</h2>
+<p>ग्राहक व्यवस्थापन</p>
+</header>
+
+<main>
+
+<div class="card">
+<h3>📊 ग्राहकांचा सारांश</h3>
+<div class="summary">
+<div>एकूण ग्राहक<b id="totalCustomers">0</b></div>
+<div>एकूण रक्कम<b id="totalAmount">₹0</b></div>
+<div>मिळालेले पैसे<b id="totalPaid">₹0</b></div>
+<div>बाकी रक्कम<b id="totalDue">₹0</b></div>
+</div>
+</div>
+
+<div class="card">
+<h3>➕ नवीन ग्राहक नोंदणी</h3>
+<p id="status">खाते तपासत आहे...</p>
+
+<form id="customerForm">
+
+<label>ग्राहकाचे पूर्ण नाव *</label>
+<input id="name" required maxlength="100" placeholder="ग्राहकाचे नाव">
+
+<label>मोबाईल नंबर *</label>
+<input id="mobile" required maxlength="10" inputmode="numeric" pattern="[0-9]{10}" placeholder="10 अंकी मोबाईल नंबर">
+
+<label>गाव *</label>
+<input id="village" required maxlength="100" placeholder="गावाचे नाव">
+
+<label>पूर्ण पत्ता *</label>
+<textarea id="address" required maxlength="300" placeholder="ग्राहकाचा पत्ता"></textarea>
+
+<label>केलेले काम *</label>
+<input id="work" required maxlength="300" placeholder="उदा. इलेक्ट्रिकल दुरुस्ती">
+
+<label>एकूण रक्कम (₹) *</label>
+<input id="amount" type="number" required min="0" max="10000000" step="0.01" value="0">
+
+<label>मिळालेले पैसे (₹) *</label>
+<input id="paid" type="number" required min="0" max="10000000" step="0.01" value="0">
+
+<label>पैसे मिळण्याची पद्धत</label>
+<select id="paymentMethod" required>
+<option value="Cash">Cash</option>
+<option value="UPI">UPI</option>
+<option value="Bank">Bank</option>
+</select>
+
+<p id="duePreview">बाकी रक्कम: ₹0</p>
+
+<button type="submit" id="saveBtn" disabled>ग्राहक सेव्ह करा</button>
+
+</form>
+</div>
+
+<div class="card">
+<h3>🔎 ग्राहक यादी</h3>
+<input id="search" placeholder="नाव, मोबाईल किंवा गाव शोधा...">
+<button type="button" id="refresh" class="secondary">यादी Refresh करा</button>
+<div id="customerList">माहिती लोड होत आहे...</div>
+</div>
+
+<div class="card">
+<button type="button" class="secondary" onclick="location.href='professional-dashboard.html'">⬅ डॅशबोर्डवर जा</button>
+</div>
+
+</main>
+
+<footer>Digital Wani | आपला तालुका • आपली माणसं • आपला व्यवसाय</footer>
+
+<script type="module">
+
+import {auth,db} from "./firebase-config.js";
+
+import {
+onAuthStateChanged
+} from "https://www.gstatic.com/firebasejs/11.6.0/firebase-auth.js";
+
+import {
+collection,
+addDoc,
+getDocs,
+query,
+where,
+doc,
+getDoc,
+serverTimestamp
+} from "https://www.gstatic.com/firebasejs/11.6.0/firebase-firestore.js";
+
+const $=id=>document.getElementById(id);
+
+let currentUser=null;
+let customers=[];
+let accountReady=false;
+let loading=false;
+
+const money=n=>"₹"+Number(n||0).toLocaleString("en-IN",{maximumFractionDigits:2});
+
+function showStatus(message,error=false){
+$("status").textContent=message;
+$("status").style.background=error?"#fee2e2":"#fef3c7";
+$("status").style.color=error?"#991b1b":"#92400e";
+}
+
+function updateDue(){
+const amount=Number($("amount").value||0);
+const paid=Number($("paid").value||0);
+$("duePreview").textContent="बाकी रक्कम: "+money(Math.max(0,amount-paid));
+}
+
+$("amount").addEventListener("input",updateDue);
+$("paid").addEventListener("input",updateDue);
+
+function updateSummary(){
+
+let total=customers.length;
+let amount=0,paid=0,due=0;
+
+customers.forEach(c=>{
+amount+=Number(c.amount||0);
+paid+=Number(c.paid||0);
+due+=Number(c.due||0);
+});
+
+$("totalCustomers").textContent=total;
+$("totalAmount").textContent=money(amount);
+$("totalPaid").textContent=money(paid);
+$("totalDue").textContent=money(due);
+
+}
+
+function renderCustomers(){
+
+const term=$("search").value.trim().toLowerCase();
+
+const filtered=customers.filter(c=>
+[c.name,c.mobile,c.village,c.work]
+.some(v=>String(v||"").toLowerCase().includes(term))
+);
+
+$("customerList").replaceChildren();
+
+if(!filtered.length){
+$("customerList").textContent="ग्राहकांची नोंद उपलब्ध नाही.";
+return;
+}
+
+filtered.forEach(c=>{
+
+const card=document.createElement("div");
+card.className="customer";
+
+function line(label,value){
+const p=document.createElement("p");
+const strong=document.createElement("b");
+strong.textContent=label+": ";
+p.append(strong,document.createTextNode(String(value??"—")));
+card.appendChild(p);
+}
+
+line("नाव",c.name);
+line("मोबाईल",c.mobile);
+line("गाव",c.village);
+line("पत्ता",c.address);
+line("काम",c.work);
+line("एकूण रक्कम",money(c.amount));
+line("मिळालेले पैसे",money(c.paid));
+line("बाकी रक्कम",money(c.due));
+line("पैसे पद्धत",c.paymentMethod);
+
+const actions=document.createElement("div");
+actions.className="actions";
+
+const call=document.createElement("a");
+call.href="tel:"+c.mobile;
+call.textContent="📞 कॉल करा";
+
+const wa=document.createElement("a");
+wa.href="https://wa.me/91"+c.mobile;
+wa.target="_blank";
+wa.rel="noopener";
+wa.textContent=" WhatsApp";
+
+actions.append(call,wa);
+card.appendChild(actions);
+
+$("customerList").appendChild(card);
+
+});
+
+}
+
+async function loadCustomers(){
+
+if(!currentUser)return;
+
+$("customerList").textContent="ग्राहक यादी लोड होत आहे...";
+
+try{
+
+const q=query(
+collection(db,"professionalCustomers"),
+where("professionalId","==",currentUser.uid)
+);
+
+const snap=await getDocs(q);
+
+customers=snap.docs.map(d=>({
+id:d.id,
+...d.data()
+}));
+
+customers.sort((a,b)=>{
+const ta=a.createdAt?.toMillis?.()||0;
+const tb=b.createdAt?.toMillis?.()||0;
+return tb-ta;
+});
+
+updateSummary();
+renderCustomers();
+
+}catch(e){
+
+console.error(e);
+$("customerList").textContent="ग्राहक यादी लोड झाली नाही. कृपया पुन्हा प्रयत्न करा.";
+
+}
+
+}
+
+onAuthStateChanged(auth,async user=>{
+
+accountReady=false;
+$("saveBtn").disabled=true;
+
+if(!user){
+location.href="professional-login.html";
+return;
+}
+
+currentUser=user;
+
+try{
+
+const snap=await getDoc(doc(db,"professionals",user.uid));
+
+if(!auth.currentUser||auth.currentUser.uid!==user.uid)return;
+
+if(!snap.exists()||snap.data().role!=="professional"){
+showStatus("व्यावसायिक खाते सापडले नाही.",true);
+return;
+}
+
+const p=snap.data();
+
+if(p.approval!=="approved"||p.membership!=="active"){
+showStatus("ग्राहक नोंदणीसाठी Admin मंजुरी आणि सक्रिय सदस्यत्व आवश्यक आहे.",true);
+return;
+}
+
+accountReady=true;
+$("saveBtn").disabled=false;
+
+showStatus("तुमचे खाते सक्रिय आहे. ग्राहक नोंदणी करू शकता.");
+
+await loadCustomers();
+
+}catch(e){
+
+console.error(e);
+showStatus("खाते तपासता आले नाही. पुन्हा प्रयत्न करा.",true);
+
+}
+
+});
+
+$("customerForm").addEventListener("submit",async e=>{
+
+e.preventDefault();
+
+if(loading||!accountReady||!currentUser)return;
+
+const name=$("name").value.trim();
+const mobile=$("mobile").value.trim();
+const village=$("village").value.trim();
+const address=$("address").value.trim();
+const work=$("work").value.trim();
+const amount=Number($("amount").value);
+const paid=Number($("paid").value);
+const paymentMethod=$("paymentMethod").value;
+
+if(!/^[0-9]{10}$/.test(mobile)){
+showStatus("योग्य 10 अंकी मोबाईल नंबर टाका.",true);
+return;
+}
+
+if(!Number.isFinite(amount)||!Number.isFinite(paid)||amount<0||paid<0||paid>amount||amount>10000000){
+showStatus("रक्कम योग्य भरा. मिळालेले पैसे एकूण रकमेपेक्षा जास्त नसावेत.",true);
+return;
+}
+
+const due=Number((amount-paid).toFixed(2));
+
+loading=true;
+$("saveBtn").disabled=true;
+$("saveBtn").textContent="सेव्ह होत आहे...";
+
+try{
+
+await addDoc(collection(db,"professionalCustomers"),{
+professionalId:currentUser.uid,
+name,
+mobile,
+village,
+address,
+work,
+amount,
+paid,
+due,
+paymentMethod,
+createdAt:serverTimestamp()
+});
+
+$("customerForm").reset();
+$("amount").value="0";
+$("paid").value="0";
+updateDue();
+
+showStatus("ग्राहकाची नोंद यशस्वीरीत्या सेव्ह झाली.");
+
+await loadCustomers();
+
+}catch(e){
+
+console.error(e);
+showStatus("ग्राहक सेव्ह झाला नाही. कृपया माहिती व इंटरनेट तपासा.",true);
+
+}finally{
+
+loading=false;
+$("saveBtn").disabled=!accountReady;
+$("saveBtn").textContent="ग्राहक सेव्ह करा";
+
+}
+
+});
+
+$("search").addEventListener("input",renderCustomers);
+$("refresh").addEventListener("click",loadCustomers);
+
+updateDue();
+
+</script>
+
+</body>
+</html>
