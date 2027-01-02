@@ -1,0 +1,155 @@
+
+<!DOCTYPE html>
+<html lang="mr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#1e3a8a">
+<title>व्यावसायिक रिपोर्ट | Digital Wani</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;font-family:Arial,sans-serif;background:#eff6ff;color:#172554}
+header{background:#1e3a8a;color:white;padding:18px;text-align:center}
+header h2{margin:0 0 6px}
+main{max-width:950px;margin:auto;padding:15px}
+button{border:0;border-radius:9px;padding:11px 15px;background:#1e40af;color:white;font-weight:bold;cursor:pointer}
+.back{background:#475569}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(145px,1fr));gap:12px;margin:18px 0}
+.card{background:white;padding:17px;border-radius:13px;box-shadow:0 2px 9px #0001}
+.card small{color:#475569}
+.value{font-size:23px;font-weight:bold;margin-top:9px}
+.green{color:#15803d}.red{color:#dc2626}.blue{color:#1d4ed8}
+.section{background:white;padding:16px;border-radius:13px;margin:15px 0;box-shadow:0 2px 9px #0001}
+input{width:100%;padding:11px;border:1px solid #cbd5e1;border-radius:8px;margin:8px 0}
+table{width:100%;border-collapse:collapse;min-width:600px}
+th,td{padding:10px;border-bottom:1px solid #e2e8f0;text-align:left}
+th{background:#dbeafe}
+.table-wrap{overflow-x:auto}
+.notice{padding:12px;background:#fff7ed;border-radius:9px;color:#9a3412}
+</style>
+</head>
+<body>
+<header>
+<h2>📊 व्यावसायिक रिपोर्ट</h2>
+<div>Digital Wani</div>
+</header>
+
+<main>
+<button class="back" onclick="history.back()">← मागे जा</button>
+
+<div id="message" class="notice" style="margin-top:15px">माहिती लोड होत आहे...</div>
+
+<div class="grid">
+<div class="card"><small>एकूण ग्राहक</small><div class="value blue" id="totalCustomers">0</div></div>
+<div class="card"><small>एकूण कामाची रक्कम</small><div class="value blue" id="totalAmount">₹0</div></div>
+<div class="card"><small>मिळालेले पैसे</small><div class="value green" id="totalPaid">₹0</div></div>
+<div class="card"><small>बाकी रक्कम</small><div class="value red" id="totalDue">₹0</div></div>
+</div>
+
+<div class="section">
+<h3>📅 महिन्यानुसार रिपोर्ट</h3>
+<input type="month" id="monthFilter">
+<div class="grid">
+<div class="card"><small>निवडलेल्या महिन्यातील ग्राहक</small><div class="value blue" id="monthCustomers">0</div></div>
+<div class="card"><small>कामाची रक्कम</small><div class="value blue" id="monthAmount">₹0</div></div>
+<div class="card"><small>मिळालेले पैसे</small><div class="value green" id="monthPaid">₹0</div></div>
+<div class="card"><small>बाकी रक्कम</small><div class="value red" id="monthDue">₹0</div></div>
+</div>
+</div>
+
+<div class="section">
+<h3>🔎 ग्राहक शोधा</h3>
+<input id="search" placeholder="ग्राहकाचे नाव किंवा मोबाईल नंबर">
+<div class="table-wrap">
+<table>
+<thead><tr><th>नाव</th><th>मोबाईल</th><th>गाव</th><th>काम</th><th>एकूण</th><th>मिळाले</th><th>बाकी</th></tr></thead>
+<tbody id="customerRows"><tr><td colspan="7">माहिती उपलब्ध नाही</td></tr></tbody>
+</table>
+</div>
+</div>
+
+</main>
+
+<script type="module">
+import {auth,db} from "./firebase-config.js";
+import {onAuthStateChanged} from "https://www.gstatic.com/firebasejs/11.6.0/firebase-auth.js";
+import {collection,query,where,getDocs,doc,getDoc}
+from "https://www.gstatic.com/firebasejs/11.6.0/firebase-firestore.js";
+
+const $=id=>document.getElementById(id);
+let records=[];
+
+function money(n){
+ return "₹"+Number(n||0).toLocaleString("en-IN");
+}
+function dateMonth(value){
+ if(!value)return "";
+ if(typeof value==="string")return value.slice(0,7);
+ if(value.toDate)return value.toDate().toISOString().slice(0,7);
+ return "";
+}
+function render(){
+ const totalAmount=records.reduce((s,r)=>s+Number(r.amount||0),0);
+ const totalPaid=records.reduce((s,r)=>s+Number(r.paid||0),0);
+ const totalDue=records.reduce((s,r)=>s+Number(r.due||0),0);
+
+ $("totalCustomers").textContent=records.length;
+ $("totalAmount").textContent=money(totalAmount);
+ $("totalPaid").textContent=money(totalPaid);
+ $("totalDue").textContent=money(totalDue);
+
+ const month=$("monthFilter").value;
+ const monthly=records.filter(r=>dateMonth(r.createdAt)===month);
+ $("monthCustomers").textContent=monthly.length;
+ $("monthAmount").textContent=money(monthly.reduce((s,r)=>s+Number(r.amount||0),0));
+ $("monthPaid").textContent=money(monthly.reduce((s,r)=>s+Number(r.paid||0),0));
+ $("monthDue").textContent=money(monthly.reduce((s,r)=>s+Number(r.due||0),0));
+
+ const term=$("search").value.trim().toLowerCase();
+ const filtered=records.filter(r=>
+  String(r.name||"").toLowerCase().includes(term)||
+  String(r.mobile||"").includes(term)
+ );
+ $("customerRows").innerHTML=filtered.length?filtered.map(r=>`
+ <tr>
+ <td>${safe(r.name)}</td><td>${safe(r.mobile)}</td>
+ <td>${safe(r.village)}</td><td>${safe(r.work)}</td>
+ <td>${money(r.amount)}</td><td>${money(r.paid)}</td><td>${money(r.due)}</td>
+ </tr>`).join(""):'<tr><td colspan="7">ग्राहक सापडला नाही.</td></tr>';
+}
+function safe(v){
+ return String(v??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+}
+$("monthFilter").value=new Date().toISOString().slice(0,7);
+$("monthFilter").addEventListener("change",render);
+$("search").addEventListener("input",render);
+
+onAuthStateChanged(auth,async user=>{
+ if(!user){
+  $("message").textContent="कृपया व्यावसायिक खात्यातून प्रवेश करा.";
+  return;
+ }
+ try{
+  const profile=await getDoc(doc(db,"professionals",user.uid));
+  if(!profile.exists()){
+   $("message").textContent="व्यावसायिक प्रोफाइल सापडले नाही.";
+   return;
+  }
+  const p=profile.data();
+  if(p.role!=="professional"||p.approval!=="approved"||p.membership!=="active"){
+   $("message").textContent="आपले खाते मंजूर आणि सक्रिय असणे आवश्यक आहे.";
+   return;
+  }
+  const q=query(collection(db,"professionalCustomers"),where("professionalId","==",user.uid));
+  const snap=await getDocs(q);
+  records=snap.docs.map(d=>d.data());
+  $("message").textContent="रिपोर्ट यशस्वीरीत्या लोड झाला.";
+  render();
+ }catch(error){
+  console.error(error);
+  $("message").textContent="माहिती लोड झाली नाही. Firestore Rules आणि इंटरनेट तपासा.";
+ }
+});
+</script>
+</body>
+</html>
