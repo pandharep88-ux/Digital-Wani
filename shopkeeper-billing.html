@@ -28,7 +28,7 @@ button:disabled{opacity:.5;cursor:not-allowed}
 .print{background:#15803d;color:white;width:100%;margin-top:10px}
 .total{display:flex;justify-content:space-between;gap:10px;padding:8px 0;border-bottom:1px solid #e2e8f0}
 .grand{font-size:21px;font-weight:bold;color:#075985}
-#message{padding:12px;border-radius:8px;margin-top:12px;display:none;overflow-wrap:anywhere}
+#message{padding:12px;border-radius:8px;margin-top:12px;display:none;overflow-wrap:anywhere;line-height:1.5}
 .note{font-size:13px;color:#64748b;line-height:1.5}
 @media(max-width:500px){
  .item-grid{grid-template-columns:1fr 1fr}
@@ -47,103 +47,72 @@ button:disabled{opacity:.5;cursor:not-allowed}
 <body>
 
 <header>
- <h2>🧾 Digital Wani</h2>
- <p>दुकानदार बिलिंग व्यवस्थापन</p>
+<h2>🧾 Digital Wani</h2>
+<p>दुकानदार बिलिंग व्यवस्थापन</p>
 </header>
 
 <div class="container">
 
 <div class="card">
- <h3>👤 ग्राहकाची माहिती</h3>
+<h3>👤 ग्राहकाची माहिती</h3>
+<label>ग्राहकाचे नाव</label>
+<input id="customerName" placeholder="ग्राहकाचे पूर्ण नाव">
 
- <label>ग्राहकाचे नाव</label>
- <input id="customerName" placeholder="ग्राहकाचे पूर्ण नाव">
+<label>मोबाईल नंबर</label>
+<input id="mobile" type="tel" inputmode="numeric" maxlength="10" placeholder="10 अंकी मोबाईल नंबर">
 
- <label>मोबाईल नंबर</label>
- <input id="mobile" type="tel" inputmode="numeric"
- maxlength="10" placeholder="10 अंकी मोबाईल नंबर">
-
- <label>बिल दिनांक</label>
- <input id="billDate" type="date">
+<label>बिल दिनांक</label>
+<input id="billDate" type="date">
 </div>
 
 <div class="card">
- <h3>📦 स्टॉकमधून वस्तू निवडा</h3>
-
- <p class="note">
- वस्तू निवडल्यानंतर विक्री दर आणि उपलब्ध स्टॉक दिसेल.
- बिल सेव्ह झाल्यावर विकलेल्या वस्तूंचा स्टॉक कमी होईल.
- </p>
-
- <div id="items"></div>
-
- <button class="add no-print" id="addItem" type="button">
- + नवीन वस्तू जोडा
- </button>
+<h3>📦 स्टॉकमधून वस्तू निवडा</h3>
+<p class="note">
+वस्तू निवडल्यानंतर विक्री दर आणि उपलब्ध स्टॉक दिसेल.
+बिल सेव्ह झाल्यावर विकलेल्या वस्तूंचा स्टॉक कमी होईल.
+</p>
+<div id="items"></div>
+<button class="add no-print" id="addItem" type="button">+ नवीन वस्तू जोडा</button>
 </div>
 
 <div class="card">
- <h3>💰 बिलाचा हिशोब</h3>
+<h3>💰 बिलाचा हिशोब</h3>
 
- <label>Discount (₹)</label>
- <input id="discount" type="number" min="0" step="0.01" value="0">
+<label>Discount (₹)</label>
+<input id="discount" type="number" min="0" step="0.01" value="0">
 
- <label>GST (%) लागू असल्यास</label>
- <input id="gstPercent" type="number" min="0" max="100" step="0.01" value="0">
+<label>GST (%) लागू असल्यास</label>
+<input id="gstPercent" type="number" min="0" max="100" step="0.01" value="0">
 
- <div class="total">
-  <span>एकूण वस्तू किंमत</span>
-  <strong id="subtotal">₹0.00</strong>
- </div>
+<div class="total"><span>एकूण वस्तू किंमत</span><strong id="subtotal">₹0.00</strong></div>
+<div class="total"><span>Discount</span><strong id="discountView">₹0.00</strong></div>
+<div class="total"><span>GST</span><strong id="gstView">₹0.00</strong></div>
+<div class="total grand"><span>अंतिम बिल</span><strong id="grandTotal">₹0.00</strong></div>
 
- <div class="total">
-  <span>Discount</span>
-  <strong id="discountView">₹0.00</strong>
- </div>
+<label>आता मिळालेले पैसे (₹)</label>
+<input id="received" type="number" min="0" step="0.01" value="0">
 
- <div class="total">
-  <span>GST</span>
-  <strong id="gstView">₹0.00</strong>
- </div>
+<div class="total"><span>बाकी रक्कम</span><strong id="balance">₹0.00</strong></div>
 
- <div class="total grand">
-  <span>अंतिम बिल</span>
-  <strong id="grandTotal">₹0.00</strong>
- </div>
+<label>पेमेंट प्रकार</label>
+<select id="paymentMethod">
+<option value="Cash">Cash</option>
+<option value="UPI">UPI</option>
+<option value="Bank">Bank</option>
+<option value="Credit">पूर्ण उधारी</option>
+</select>
 
- <label>आता मिळालेले पैसे (₹)</label>
- <input id="received" type="number" min="0" step="0.01" value="0">
-
- <div class="total">
-  <span>बाकी रक्कम</span>
-  <strong id="balance">₹0.00</strong>
- </div>
-
- <label>पेमेंट प्रकार</label>
- <select id="paymentMethod">
-  <option value="Cash">Cash</option>
-  <option value="UPI">UPI</option>
-  <option value="Bank">Bank</option>
-  <option value="Credit">पूर्ण उधारी</option>
- </select>
-
- <p class="note">
- अंशतः पेमेंट असल्यास Cash / UPI / Bank निवडा.
- उर्वरित रक्कम ग्राहकाच्या उधारीत राहील.
- पूर्ण उधारी असल्यास मिळालेले पैसे 0 ठेवा.
- </p>
+<p class="note">
+अंशतः पेमेंट असल्यास Cash / UPI / Bank निवडा.
+उर्वरित रक्कम ग्राहकाच्या उधारीत राहील.
+पूर्ण उधारी असल्यास मिळालेले पैसे 0 ठेवा.
+</p>
 </div>
 
 <div class="card no-print">
- <button class="print" id="printBtn" type="button">
- 🖨️ बिल प्रिंट करा
- </button>
-
- <button class="primary" id="saveBtn" type="button">
- 💾 बिल सेव्ह करा
- </button>
-
- <div id="message" role="status"></div>
+<button class="print" id="printBtn" type="button">🖨️ बिल प्रिंट करा</button>
+<button class="primary" id="saveBtn" type="button">💾 बिल सेव्ह करा</button>
+<div id="message" role="status"></div>
 </div>
 
 </div>
@@ -152,11 +121,11 @@ button:disabled{opacity:.5;cursor:not-allowed}
 import {auth,db} from "./firebase-config.js";
 
 import {
- onAuthStateChanged
+ onAuthStateChanged,signOut
 } from "https://www.gstatic.com/firebasejs/11.6.0/firebase-auth.js";
 
 import {
- doc,getDoc,collection,addDoc,getDocs,query,where,
+ doc,getDoc,collection,getDocs,query,where,
  serverTimestamp,runTransaction
 } from "https://www.gstatic.com/firebasejs/11.6.0/firebase-firestore.js";
 
@@ -167,6 +136,7 @@ let shopkeeper=null;
 let stockItems=[];
 let saved=false;
 let loading=false;
+let accessGranted=false;
 
 $("billDate").value=new Date().toISOString().slice(0,10);
 
@@ -179,6 +149,11 @@ function showMessage(message,success=false){
  $("message").style.background=success?"#dcfce7":"#fee2e2";
  $("message").style.color=success?"#166534":"#991b1b";
  $("message").textContent=message;
+}
+
+function isMembershipExpired(endDate){
+ if(!endDate || typeof endDate.toDate!=="function") return true;
+ return endDate.toDate().getTime()<Date.now();
 }
 
 function getAvailableStock(id){
@@ -267,8 +242,7 @@ function createItem(){
 
   if(selected){
    rate.value=Number(selected.sellRate||0);
-   stockInfo.textContent=
-    "उपलब्ध स्टॉक: "+selected.quantity+" "+(selected.unit||"नग");
+   stockInfo.textContent="उपलब्ध स्टॉक: "+selected.quantity+" "+(selected.unit||"नग");
   }else{
    rate.value="0";
    stockInfo.textContent="वस्तू निवडा.";
@@ -282,7 +256,6 @@ function createItem(){
 
  box.append(grid,stockInfo,line,remove);
  $("items").appendChild(box);
-
  calculate();
 }
 
@@ -290,7 +263,6 @@ function getItems(){
  return [...document.querySelectorAll(".item")].map(box=>{
   const stockId=box.querySelector(".product").value;
   const stock=getAvailableStock(stockId);
-
   const qty=Number(box.querySelector(".qty").value);
   const rate=Number(box.querySelector(".rate").value);
 
@@ -312,7 +284,6 @@ function calculate(){
   const qty=Number(box.querySelector(".qty").value)||0;
   const rate=Number(box.querySelector(".rate").value)||0;
   const total=qty*rate;
-
   subtotal+=total;
   box.querySelector(".lineTotal").textContent=money(total);
  });
@@ -350,31 +321,21 @@ function validateBill(){
  const items=getItems();
  const totals=calculate();
 
- if(!customerName){
-  throw new Error("ग्राहकाचे नाव भरा.");
- }
-
- if(!/^[0-9]{10}$/.test(mobile)){
-  throw new Error("योग्य 10 अंकी मोबाईल नंबर भरा.");
- }
-
- if(!date){
-  throw new Error("बिल दिनांक निवडा.");
- }
-
- if(items.length===0){
-  throw new Error("किमान एक वस्तू निवडा.");
- }
+ if(!customerName) throw new Error("ग्राहकाचे नाव भरा.");
+ if(!/^[0-9]{10}$/.test(mobile)) throw new Error("योग्य 10 अंकी मोबाईल नंबर भरा.");
+ if(!date) throw new Error("बिल दिनांक निवडा.");
+ if(items.length===0) throw new Error("किमान एक वस्तू निवडा.");
 
  if(items.some(x=>
-  !x.stockId||
-  !x.name||
-  !Number.isFinite(x.qty)||
-  x.qty<=0||
-  !Number.isFinite(x.rate)||
-  x.rate<0
+  !x.stockId||!x.name||
+  !Number.isFinite(x.qty)||x.qty<=0||
+  !Number.isFinite(x.rate)||x.rate<0
  )){
   throw new Error("वस्तू, प्रमाण आणि दर तपासा.");
+ }
+
+ if(items.some(x=>!Number.isFinite(x.total))){
+  throw new Error("वस्तूंची किंमत तपासा.");
  }
 
  if(!Number.isFinite(totals.discount)||
@@ -398,18 +359,14 @@ function validateBill(){
   throw new Error("पूर्ण उधारीसाठी मिळालेले पैसे 0 ठेवा.");
  }
 
- if(method!=="Credit"&&totals.received===0&&totals.balance===0){
-  throw new Error("पेमेंट प्रकार तपासा.");
- }
-
  return {customerName,mobile,date,items,totals,method};
 }
 
 async function saveBill(){
  if(saved||loading)return;
 
- if(!currentUser||!shopkeeper){
-  showMessage("दुकानदार खाते उपलब्ध नाही.");
+ if(!currentUser||!shopkeeper||!accessGranted){
+  showMessage("दुकानदार खाते किंवा सदस्यत्व उपलब्ध नाही.");
   return;
  }
 
@@ -423,7 +380,6 @@ async function saveBill(){
  }
 
  loading=true;
-
  const btn=$("saveBtn");
  btn.disabled=true;
  btn.textContent="सेव्ह होत आहे...";
@@ -432,7 +388,6 @@ async function saveBill(){
   const billRef=doc(collection(db,"shopkeeperBills"));
   const billNo="DW-"+Date.now();
 
-  // एकाच वस्तूची एकापेक्षा जास्त ओळी असल्यास प्रमाण एकत्र करा.
   const required={};
 
   bill.items.forEach(item=>{
@@ -440,10 +395,9 @@ async function saveBill(){
   });
 
   await runTransaction(db,async transaction=>{
-
-   // आधी सर्व स्टॉक वाचा.
    const stockSnapshots={};
 
+   // Transaction मधील सर्व वाचन आधी पूर्ण करा.
    for(const stockId of Object.keys(required)){
     const stockRef=doc(db,"shopkeeperStock",stockId);
     const snap=await transaction.get(stockRef);
@@ -458,26 +412,25 @@ async function saveBill(){
      throw new Error("या वस्तूवर तुम्हाला परवानगी नाही.");
     }
 
-    const available=Number(data.quantity)||0;
+    const available=Number(data.quantity);
 
-    if(available<required[stockId]){
+    if(!Number.isFinite(available)||available<required[stockId]){
      throw new Error(
       (data.name||"वस्तू")+" साठी पुरेसा स्टॉक नाही. उपलब्ध: "+
-      available+" "+(data.unit||"नग")
+      (Number.isFinite(available)?available:0)+" "+(data.unit||"नग")
      );
     }
 
     stockSnapshots[stockId]={ref:stockRef,data};
    }
 
-   // सर्व वाचन पूर्ण झाल्यानंतर स्टॉक अपडेट करा.
+   // सर्व वाचन झाल्यानंतरच बदल करा.
    for(const stockId of Object.keys(required)){
     const stock=stockSnapshots[stockId];
 
-    const nextQuantity=
-     Math.round(
-      (Number(stock.data.quantity)-required[stockId])*100
-     )/100;
+    const nextQuantity=Math.round(
+     (Number(stock.data.quantity)-required[stockId])*100
+    )/100;
 
     transaction.update(stock.ref,{
      quantity:nextQuantity,
@@ -485,7 +438,6 @@ async function saveBill(){
     });
    }
 
-   // बिल सेव्ह करा.
    transaction.set(billRef,{
     billNo,
     shopkeeperId:currentUser.uid,
@@ -493,9 +445,7 @@ async function saveBill(){
     customerName:bill.customerName,
     mobile:bill.mobile,
     date:bill.date,
-
     items:bill.items,
-
     subtotal:bill.totals.subtotal,
     discount:bill.totals.discount,
     gstPercent:bill.totals.gstPercent,
@@ -503,14 +453,12 @@ async function saveBill(){
     total:bill.totals.total,
     received:bill.totals.received,
     balance:bill.totals.balance,
-
     paymentMethod:bill.method,
     createdAt:serverTimestamp()
    });
   });
 
   saved=true;
-
   showMessage(
    "बिल यशस्वीरीत्या सेव्ह झाले. बिल क्रमांक: "+billNo+
    ". स्टॉक आपोआप कमी झाला.",
@@ -518,20 +466,13 @@ async function saveBill(){
   );
 
   btn.textContent="बिल सेव्ह झाले";
-
   $("addItem").disabled=true;
 
  }catch(error){
   console.error(error);
-
-  showMessage(
-   error.message||
-   "बिल सेव्ह झाले नाही. Firestore Rules तपासा."
-  );
-
+  showMessage(error.message||"बिल सेव्ह झाले नाही. Firestore Rules तपासा.");
   btn.disabled=false;
   btn.textContent="💾 बिल सेव्ह करा";
-
  }finally{
   loading=false;
  }
@@ -548,7 +489,7 @@ async function loadStock(){
  stockItems=snap.docs.map(d=>({
   id:d.id,
   ...d.data()
- })).filter(item=>Number(item.quantity)>=0);
+ })).filter(item=>Number.isFinite(Number(item.quantity))&&Number(item.quantity)>=0);
 
  if(!stockItems.length){
   showMessage("स्टॉकमध्ये वस्तू नाहीत. आधी स्टॉक व्यवस्थापनातून वस्तू जोडा.");
@@ -561,7 +502,7 @@ async function loadStock(){
 }
 
 $("addItem").addEventListener("click",()=>{
- if(!stockItems.length)return;
+ if(!stockItems.length||!accessGranted)return;
  createItem();
 });
 
@@ -572,8 +513,8 @@ $("addItem").addEventListener("click",()=>{
 $("paymentMethod").addEventListener("change",()=>{
  if($("paymentMethod").value==="Credit"){
   $("received").value="0";
-  calculate();
  }
+ calculate();
 });
 
 $("printBtn").addEventListener("click",()=>{
@@ -599,25 +540,29 @@ onAuthStateChanged(auth,async user=>{
   const snap=await getDoc(doc(db,"shopkeepers",user.uid));
 
   if(!snap.exists()){
-   showMessage("दुकानदाराची माहिती उपलब्ध नाही.");
+   await signOut(auth);
+   location.replace("shopkeeper-login.html");
    return;
   }
 
   shopkeeper=snap.data();
 
-  if(shopkeeper.approval!=="approved"||
-  shopkeeper.membership!=="active"){
-   showMessage("Admin मंजुरी आणि सक्रिय सदस्यत्व आवश्यक आहे.");
+  if(shopkeeper.role!=="shopkeeper"||
+  shopkeeper.approval!=="approved"||
+  shopkeeper.membership!=="active"||
+  isMembershipExpired(shopkeeper.membershipEnd)){
+   await signOut(auth);
+   location.replace("shopkeeper-login.html");
    return;
   }
 
+  accessGranted=true;
   await loadStock();
 
  }catch(error){
   console.error(error);
-  showMessage(
-   "माहिती लोड झाली नाही. Firestore Rules किंवा नेटवर्क तपासा."
-  );
+  accessGranted=false;
+  showMessage("माहिती लोड झाली नाही. Firestore Rules किंवा नेटवर्क तपासा.");
  }
 });
 </script>
