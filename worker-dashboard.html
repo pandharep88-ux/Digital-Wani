@@ -19,9 +19,10 @@ main{max-width:950px;margin:auto;padding:16px}
 .tile b{font-size:15px}
 .tile.locked{opacity:.4;pointer-events:none;filter:grayscale(1)}
 button{background:#b91c1c;color:white;border:0;padding:12px 18px;border-radius:9px;font-size:15px;cursor:pointer}
-button:disabled{opacity:.6}
+button:disabled{opacity:.6;cursor:not-allowed}
 #status{color:#92400e;line-height:1.6}
 #membership{line-height:1.7}
+#workInfo{line-height:1.7}
 footer{text-align:center;color:#64748b;padding:20px}
 @media(min-width:650px){.grid{grid-template-columns:repeat(3,1fr)}}
 </style>
@@ -74,11 +75,13 @@ footer{text-align:center;color:#64748b;padding:20px}
 </div>
 
 <div class="card">
-<button id="logout">लॉगआउट</button>
+<button id="logout" type="button">लॉगआउट</button>
 </div>
 </main>
 
-<footer>Digital Wani | आपला तालुका • आपली माणसं • आपला व्यवसाय</footer>
+<footer>
+Digital Wani | आपला तालुका • आपली माणसं • आपला व्यवसाय
+</footer>
 
 <script type="module">
 import {auth,db} from "./firebase-config.js";
@@ -94,113 +97,145 @@ import {
 const $=id=>document.getElementById(id);
 
 let currentUser=null;
-let checking=false;
+let requestNumber=0;
+let loggingOut=false;
 
 function lockFeatures(){
-document.querySelectorAll(".protected").forEach(tile=>{
-tile.classList.add("locked");
-});
+ document.querySelectorAll(".protected").forEach(tile=>{
+  tile.classList.add("locked");
+  tile.setAttribute("aria-disabled","true");
+ });
 }
 
 function unlockFeatures(){
-document.querySelectorAll(".protected").forEach(tile=>{
-tile.classList.remove("locked");
-});
+ document.querySelectorAll(".protected").forEach(tile=>{
+  tile.classList.remove("locked");
+  tile.removeAttribute("aria-disabled");
+ });
+}
+
+function resetDashboard(){
+ lockFeatures();
+ $("greeting").textContent="नमस्कार!";
+ $("workInfo").textContent="तुमची माहिती लोड होत आहे...";
+ $("membership").textContent="सदस्यत्व तपासत आहे...";
+ $("status").textContent="कृपया थांबा...";
 }
 
 lockFeatures();
 
 onAuthStateChanged(auth,async user=>{
-if(checking)return;
+ const thisRequest=++requestNumber;
 
-if(!user){
-location.href="worker-login.html";
-return;
-}
+ currentUser=user;
 
-checking=true;
-currentUser=user;
+ if(loggingOut)return;
 
-try{
-const snap=await getDoc(doc(db,"workers",user.uid));
+ if(!user){
+  location.href="worker-login.html";
+  return;
+ }
 
-if(!snap.exists()||snap.data().role!=="worker"){
-$("status").textContent="मजूर खाते सापडले नाही. पुन्हा लॉगिन करा.";
-await signOut(auth);
-location.href="worker-login.html";
-return;
-}
+ resetDashboard();
 
-const p=snap.data();
+ try{
+  const snap=await getDoc(doc(db,"workers",user.uid));
 
-$("greeting").textContent="नमस्कार, "+(p.name||"मजूर")+"!";
+  if(thisRequest!==requestNumber||auth.currentUser?.uid!==user.uid){
+   return;
+  }
 
-$("workInfo").textContent=
-"कामाचा प्रकार: "+(p.workType||"—")+
-" | गाव: "+(p.village||"—");
+  if(!snap.exists()||snap.data().role!=="worker"){
+   $("status").textContent="मजूर खाते सापडले नाही. पुन्हा लॉगिन करा.";
+   await signOut(auth);
+   location.href="worker-login.html";
+   return;
+  }
 
-const approval={
-pending:"मंजुरी प्रलंबित",
-approved:"मंजूर",
-rejected:"नामंजूर"
-};
+  const p=snap.data();
 
-const membership={
-pending:"प्रलंबित",
-active:"सक्रिय",
-expired:"मुदत संपली"
-};
+  $("greeting").textContent="नमस्कार, "+(p.name||"मजूर")+"!";
 
-const a=approval[p.approval]||p.approval||"—";
-const m=membership[p.membership]||p.membership||"—";
+  $("workInfo").textContent=
+   "कामाचा प्रकार: "+(p.workType||"—")+
+   " | गाव: "+(p.village||"—");
 
-$("membership").textContent=
-"मंजुरी: "+a+" | सदस्यत्व: "+m;
+  const approval={
+   pending:"मंजुरी प्रलंबित",
+   approved:"मंजूर",
+   rejected:"नामंजूर"
+  };
 
-if(p.approval!=="approved"){
-lockFeatures();
+  const membership={
+   pending:"प्रलंबित",
+   active:"सक्रिय",
+   expired:"मुदत संपली"
+  };
 
-if(p.approval==="rejected"){
-$("status").textContent="तुमची नोंदणी नामंजूर झाली आहे. कृपया Admin शी संपर्क करा.";
-}else{
-$("status").textContent="तुमची नोंदणी Admin मंजुरीच्या प्रतीक्षेत आहे. मंजुरी मिळाल्यानंतर सुविधा सुरू होतील.";
-}
-return;
-}
+  const a=approval[p.approval]||p.approval||"—";
+  const m=membership[p.membership]||p.membership||"—";
 
-if(p.membership!=="active"){
-lockFeatures();
+  $("membership").textContent=
+   "मंजुरी: "+a+" | सदस्यत्व: "+m;
 
-$("status").textContent=
-"तुमचे सदस्यत्व सक्रिय नाही. सदस्यत्व सक्रिय झाल्यानंतर कामाच्या सुविधा सुरू होतील.";
-return;
-}
+  if(p.approval!=="approved"){
+   lockFeatures();
 
-unlockFeatures();
-$("status").textContent="तुमचे खाते सक्रिय आहे. सर्व मजूर सुविधा वापरू शकता.";
+   if(p.approval==="rejected"){
+    $("status").textContent=
+     "तुमची नोंदणी नामंजूर झाली आहे. कृपया Admin शी संपर्क करा.";
+   }else{
+    $("status").textContent=
+     "तुमची नोंदणी Admin मंजुरीच्या प्रतीक्षेत आहे. मंजुरी मिळाल्यानंतर सुविधा सुरू होतील.";
+   }
+   return;
+  }
 
-}catch(e){
-console.error(e);
-lockFeatures();
-$("status").textContent="माहिती लोड झाली नाही. कृपया नंतर प्रयत्न करा.";
-}finally{
-checking=false;
-}
+  if(p.membership!=="active"){
+   lockFeatures();
+
+   $("status").textContent=
+    "तुमचे सदस्यत्व सक्रिय नाही. सदस्यत्व सक्रिय झाल्यानंतर कामाच्या सुविधा सुरू होतील.";
+   return;
+  }
+
+  unlockFeatures();
+
+  $("status").textContent=
+   "तुमचे खाते सक्रिय आहे. सर्व मजूर सुविधा वापरू शकता.";
+
+ }catch(e){
+  console.error(e);
+
+  if(thisRequest!==requestNumber)return;
+
+  lockFeatures();
+
+  $("status").textContent=
+   "माहिती लोड झाली नाही. कृपया इंटरनेट तपासा आणि नंतर प्रयत्न करा.";
+ }
 });
 
-$("logout").onclick=async()=>{
-if(!currentUser)return;
+$("logout").addEventListener("click",async()=>{
+ if(!auth.currentUser||loggingOut)return;
 
-$("logout").disabled=true;
+ loggingOut=true;
+ requestNumber++;
 
-try{
-await signOut(auth);
-location.href="worker-login.html";
-}catch(e){
-$("status").textContent="लॉगआउट झाले नाही. पुन्हा प्रयत्न करा.";
-$("logout").disabled=false;
-}
-};
+ $("logout").disabled=true;
+ lockFeatures();
+
+ try{
+  await signOut(auth);
+  location.href="worker-login.html";
+ }catch(e){
+  console.error(e);
+  loggingOut=false;
+  $("logout").disabled=false;
+  $("status").textContent="लॉगआउट झाले नाही. पुन्हा प्रयत्न करा.";
+ }
+});
 </script>
+
 </body>
 </html>
