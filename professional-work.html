@@ -1,3 +1,4 @@
+
 <!DOCTYPE html>
 <html lang="mr">
 <head>
@@ -76,6 +77,8 @@ footer{text-align:center;color:#64748b;padding:20px}
 <label>काम सुरू होण्याची तारीख *</label>
 <input id="startDate" type="date" required>
 
+<p id="contactInfo" class="status">नोंदणीकृत मोबाईल नंबर वापरला जाईल.</p>
+
 <button id="submitBtn" type="submit">काम पोस्ट करा</button>
 </form>
 <div id="message"></div>
@@ -122,6 +125,14 @@ const d=new Date(value+"T00:00:00");
 return isNaN(d.getTime())?"—":d.toLocaleDateString("en-IN");
 }
 
+function localDateISO(){
+const d=new Date();
+const y=d.getFullYear();
+const m=String(d.getMonth()+1).padStart(2,"0");
+const day=String(d.getDate()).padStart(2,"0");
+return `${y}-${m}-${day}`;
+}
+
 async function loadJobs(){
 $("jobList").textContent="कामांची माहिती लोड होत आहे...";
 try{
@@ -145,16 +156,18 @@ $("jobList").innerHTML=jobs.map(j=>`
 <p><b>कामाचा प्रकार:</b> ${safe(j.workType)}</p>
 <p><b>गाव:</b> ${safe(j.village)}</p>
 <p><b>ठिकाण:</b> ${safe(j.location||"—")}</p>
+<p><b>संपर्क क्रमांक:</b> ${safe(j.contactMobile||"जुनी नोंद - क्रमांक उपलब्ध नाही")}</p>
 <p><b>कामाचे दिवस:</b> ${safe(j.days)}</p>
 <p><b>दररोज मजुरी:</b> ₹${safe(j.wage)}</p>
 <p><b>आवश्यक मजूर:</b> ${safe(j.workersNeeded)}</p>
 <p><b>सुरुवात:</b> ${dateText(j.startDate)}</p>
 <p><b>वर्णन:</b> ${safe(j.description)}</p>
-<p class="status">स्थिती: ${safe(j.status||"open")==="open"?"चालू":safe(j.status)}</p>
+<p class="status">स्थिती: ${j.status==="open"?"चालू":safe(j.status)}</p>
 </div>
 `).join("");
 }catch(e){
-$("jobList").textContent="कामांची यादी लोड झाली नाही. Firestore Rules जोडणे आवश्यक असू शकते.";
+console.error(e);
+$("jobList").textContent="कामांची यादी लोड झाली नाही. Firestore Rules तपासा.";
 }
 }
 
@@ -180,8 +193,14 @@ $("submitBtn").disabled=true;
 return;
 }
 
+const mobile=String(profile.mobile||"").trim();
+$("contactInfo").textContent=/^[0-9]{10}$/.test(mobile)
+? "कामासोबत तुमचा नोंदणीकृत मोबाईल नंबर जोडला जाईल: "+mobile
+: "तुमच्या प्रोफाइलमध्ये १० अंकी मोबाईल नंबर नाही. आधी प्रोफाइल दुरुस्त करणे आवश्यक आहे.";
+
 await loadJobs();
 }catch(e){
+console.error(e);
 $("jobList").textContent="खाते तपासता आले नाही.";
 $("submitBtn").disabled=true;
 }
@@ -196,20 +215,32 @@ showMessage("तुमचे खाते मंजूर व सक्रिय
 return;
 }
 
+const mobile=String(profile.mobile||"").trim();
+if(!/^[0-9]{10}$/.test(mobile)){
+showMessage("तुमच्या प्रोफाइलमध्ये योग्य १० अंकी मोबाईल नंबर उपलब्ध नाही.");
+return;
+}
+
+const title=$("title").value.trim();
+const description=$("description").value.trim();
+const village=$("village").value.trim();
+const locationText=$("location").value.trim();
 const days=Number($("days").value);
 const wage=Number($("wage").value);
 const workersNeeded=Number($("workersNeeded").value);
 const startDate=$("startDate").value;
 
-if(!Number.isInteger(days)||days<1||days>365||
-!Number.isFinite(wage)||wage<=0||
-!Number.isInteger(workersNeeded)||workersNeeded<1||
+if(!title||!description||!village||
+title.length>100||description.length>1000||
+!Number.isInteger(days)||days<1||days>365||
+!Number.isFinite(wage)||wage<=0||wage>1000000||
+!Number.isInteger(workersNeeded)||workersNeeded<1||workersNeeded>500||
 !startDate){
 showMessage("कृपया सर्व माहिती योग्य भरा.");
 return;
 }
 
-if(startDate<new Date().toLocaleDateString("en-CA")){
+if(startDate<localDateISO()){
 showMessage("काम सुरू होण्याची तारीख आजची किंवा पुढील असावी.");
 return;
 }
@@ -223,11 +254,12 @@ await addDoc(collection(db,"jobs"),{
 postedBy:currentUser.uid,
 businessName:profile.businessName||"",
 profession:profile.profession||"",
-title:$("title").value.trim(),
-description:$("description").value.trim(),
+contactMobile:mobile,
+title,
+description,
 workType:$("workType").value,
-village:$("village").value.trim(),
-location:$("location").value.trim(),
+village,
+location:locationText,
 days,
 wage,
 workersNeeded,
@@ -241,7 +273,8 @@ showMessage("कामाची नोंद यशस्वी झाली.","
 await loadJobs();
 
 }catch(e){
-showMessage("काम पोस्ट झाले नाही. Firestore Rules तपासणे आवश्यक आहे.");
+console.error(e);
+showMessage("काम पोस्ट झाले नाही. Firestore Rules किंवा प्रोफाइल मोबाईल नंबर तपासा.");
 }finally{
 busy=false;
 $("submitBtn").disabled=false;
