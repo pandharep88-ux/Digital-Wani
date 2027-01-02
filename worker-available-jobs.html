@@ -4,7 +4,9 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#075985">
 <title>उपलब्ध कामे | Digital Wani</title>
+
 <style>
 *{box-sizing:border-box}
 body{margin:0;font-family:Arial,sans-serif;background:#f1f5f9;color:#172033}
@@ -15,7 +17,7 @@ main{max-width:900px;margin:auto;padding:15px}
 button,.back{border:0;border-radius:8px;padding:11px 15px;background:#075985;color:white;cursor:pointer;text-decoration:none}
 #status{padding:12px;background:#e0f2fe;border-radius:8px;margin-bottom:15px}
 .job{background:white;border-radius:12px;padding:17px;margin:12px 0;box-shadow:0 2px 8px #0001;border-left:5px solid #0284c7}
-.job h3{margin:0 0 10px;color:#075985}
+.job h3{margin:10px 0;color:#075985}
 .info{line-height:1.8;font-size:14px;overflow-wrap:anywhere}
 .wage{font-size:21px;font-weight:bold;color:#15803d;margin:10px 0}
 .tag{display:inline-block;background:#dcfce7;color:#166534;padding:5px 9px;border-radius:20px;font-size:12px}
@@ -27,6 +29,7 @@ button,.back{border:0;border-radius:8px;padding:11px 15px;background:#075985;col
 .empty{text-align:center;background:white;padding:25px;border-radius:10px}
 </style>
 </head>
+
 <body>
 
 <header>
@@ -35,13 +38,15 @@ button,.back{border:0;border-radius:8px;padding:11px 15px;background:#075985;col
 </header>
 
 <main>
+
 <div class="top">
 <a class="back" href="worker-dashboard.html">← Dashboard</a>
-<button onclick="loadJobs()">↻ Refresh</button>
+<button type="button" onclick="loadJobs()">↻ Refresh</button>
 </div>
 
 <div id="status">माहिती लोड होत आहे...</div>
 <div id="jobs"></div>
+
 </main>
 
 <script type="module">
@@ -65,6 +70,8 @@ const statusBox = document.getElementById("status");
 const jobsBox = document.getElementById("jobs");
 
 let currentUser = null;
+let authReady = false;
+let requestNumber = 0;
 
 function safe(value){
  return String(value ?? "").replace(/[&<>"']/g, ch => ({
@@ -80,29 +87,66 @@ function getMobile(value){
  return String(value ?? "").replace(/\D/g,"");
 }
 
+function getMembershipEndDate(value){
+ if(!value || typeof value.toDate !== "function"){
+  return null;
+ }
+
+ const date = value.toDate();
+
+ if(!(date instanceof Date) || isNaN(date.getTime())){
+  return null;
+ }
+
+ return date;
+}
+
+function hasValidMembership(worker){
+ const endDate = getMembershipEndDate(worker.membershipEnd);
+
+ return worker.role === "worker"
+  && worker.approval === "approved"
+  && worker.membership === "active"
+  && endDate !== null
+  && endDate.getTime() >= Date.now();
+}
+
+async function checkWorkerAccess(user){
+ const snap = await getDoc(doc(db,"workers",user.uid));
+
+ if(!snap.exists()){
+  return false;
+ }
+
+ return hasValidMembership(snap.data());
+}
+
 onAuthStateChanged(auth, async user => {
+ const myRequest = ++requestNumber;
+
  if(!user){
+  currentUser = null;
+  authReady = false;
   location.href = "worker-login.html";
   return;
  }
 
  currentUser = user;
+ authReady = true;
+
+ statusBox.textContent = "खाते तपासत आहोत...";
+ jobsBox.innerHTML = "";
 
  try{
-  const ref = doc(db,"workers",user.uid);
-  const snap = await getDoc(ref);
+  const allowed = await checkWorkerAccess(user);
 
-  if(!snap.exists() || snap.data().role !== "worker"){
-   alert("मजूर खाते उपलब्ध नाही.");
-   await signOut(auth);
-   location.href = "worker-login.html";
+  if(myRequest !== requestNumber || auth.currentUser?.uid !== user.uid){
    return;
   }
 
-  const worker = snap.data();
-
-  if(worker.approval !== "approved" || worker.membership !== "active"){
-   statusBox.textContent = "आपले खाते Admin मंजुरी आणि Active सदस्यत्वानंतर उपलब्ध होईल.";
+  if(!allowed){
+   statusBox.textContent =
+    "आपले खाते Admin मंजुरी आणि वैध Active सदस्यत्वानंतर उपलब्ध होईल.";
    jobsBox.innerHTML = "";
    return;
   }
@@ -111,23 +155,54 @@ onAuthStateChanged(auth, async user => {
 
  }catch(error){
   console.error(error);
-  statusBox.textContent = "माहिती मिळवताना अडचण आली.";
+
+  if(myRequest !== requestNumber) return;
+
+  statusBox.textContent = "खाते तपासताना अडचण आली. कृपया पुन्हा प्रयत्न करा.";
  }
 });
 
 window.loadJobs = async function(){
- if(!currentUser) return;
 
- statusBox.textContent = "उपलब्ध कामे शोधत आहोत...";
+ if(!authReady || !currentUser || auth.currentUser?.uid !== currentUser.uid){
+  statusBox.textContent = "कृपया लॉगिन करा.";
+  return;
+ }
+
+ const user = currentUser;
+ const myRequest = ++requestNumber;
+
+ statusBox.textContent = "आपले सदस्यत्व तपासत आहोत...";
  jobsBox.innerHTML = "";
 
  try{
+
+  // प्रत्येक Refresh वेळी सदस्यत्व तपासणे
+  const allowed = await checkWorkerAccess(user);
+
+  if(myRequest !== requestNumber || auth.currentUser?.uid !== user.uid){
+   return;
+  }
+
+  if(!allowed){
+   statusBox.textContent =
+    "आपले सदस्यत्व संपले आहे किंवा खाते मंजूर नाही. Admin शी संपर्क करा.";
+   jobsBox.innerHTML = "";
+   return;
+  }
+
+  statusBox.textContent = "उपलब्ध कामे शोधत आहोत...";
+
   const q = query(
    collection(db,"jobs"),
    where("status","==","open")
   );
 
   const result = await getDocs(q);
+
+  if(myRequest !== requestNumber || auth.currentUser?.uid !== user.uid){
+   return;
+  }
 
   if(result.empty){
    statusBox.textContent = "सध्या कोणतेही नवीन काम उपलब्ध नाही.";
@@ -146,6 +221,7 @@ window.loadJobs = async function(){
   statusBox.textContent = "एकूण उपलब्ध कामे: " + list.length;
 
   list.forEach(job => {
+
    const div = document.createElement("div");
    div.className = "job";
 
@@ -154,15 +230,27 @@ window.loadJobs = async function(){
    let contactHTML = "";
 
    if(mobile.length === 10){
+
     contactHTML = `
      <div class="contact">
       <b>📞 व्यावसायिक संपर्क:</b>
       <div>${safe(mobile)}</div>
-      <a class="call" href="tel:${mobile}">📞 कॉल करा</a>
-      <a class="whatsapp" href="https://wa.me/91${mobile}" target="_blank" rel="noopener">WhatsApp मेसेज</a>
+
+      <a class="call" href="tel:${mobile}">
+       📞 कॉल करा
+      </a>
+
+      <a class="whatsapp"
+         href="https://wa.me/91${mobile}"
+         target="_blank"
+         rel="noopener">
+       WhatsApp मेसेज
+      </a>
      </div>
     `;
+
    }else{
+
     contactHTML = `
      <div class="contact">
       <span class="no-contact">संपर्क क्रमांक उपलब्ध नाही.</span>
@@ -172,7 +260,9 @@ window.loadJobs = async function(){
 
    div.innerHTML = `
     <span class="tag">काम उपलब्ध</span>
+
     <h3>${safe(job.title)}</h3>
+
     <div class="info">
      <b>व्यवसाय:</b> ${safe(job.businessName)}<br>
      <b>व्यवसाय प्रकार:</b> ${safe(job.profession)}<br>
@@ -187,7 +277,8 @@ window.loadJobs = async function(){
     <div class="wage">₹${safe(job.wage)} / दिवस</div>
 
     <div class="info">
-     <b>कामाचे वर्णन:</b><br>${safe(job.description)}
+     <b>कामाचे वर्णन:</b><br>
+     ${safe(job.description)}
     </div>
 
     ${contactHTML}
@@ -197,15 +288,21 @@ window.loadJobs = async function(){
   });
 
  }catch(error){
+
   console.error(error);
 
+  if(myRequest !== requestNumber) return;
+
   if(error.code === "permission-denied"){
-   statusBox.textContent = "कामे पाहण्याची परवानगी नाही. खाते मंजूर व Active आहे का ते तपासा.";
+   statusBox.textContent =
+    "कामे पाहण्याची परवानगी नाही. खाते मंजूर व Active आहे का ते तपासा.";
   }else{
-   statusBox.textContent = "कामे लोड झाली नाहीत. कृपया पुन्हा प्रयत्न करा.";
+   statusBox.textContent =
+    "कामे लोड झाली नाहीत. कृपया पुन्हा प्रयत्न करा.";
   }
  }
 };
+
 </script>
 
 </body>
