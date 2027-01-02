@@ -4,7 +4,9 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="theme-color" content="#0756a5">
 <title>Digital Wani - Membership</title>
+
 <style>
 *{box-sizing:border-box}
 body{margin:0;padding:15px;background:#eef3f8;font-family:Arial,sans-serif;color:#172033}
@@ -16,6 +18,7 @@ body{margin:0;padding:15px;background:#eef3f8;font-family:Arial,sans-serif;color
 .card h2{color:#0756a5;margin:8px 0}
 input,select{width:100%;padding:12px;border:1px solid #cbd5e1;border-radius:8px;margin:7px 0;font-size:15px}
 button{padding:12px 16px;border:0;border-radius:8px;cursor:pointer;font-weight:bold;margin:4px}
+button:disabled{opacity:.5;cursor:not-allowed}
 .primary{background:#0756a5;color:white}
 .green{background:#087443;color:white}
 .grey{background:#64748b;color:white}
@@ -26,9 +29,14 @@ th{background:#edf4fb}
 .status{font-weight:bold}
 #message{font-weight:bold;margin:12px 0;overflow-wrap:anywhere}
 .modal{display:none;background:#f1f5f9;padding:15px;border-radius:10px;margin-top:15px}
-@media(max-width:600px){body{padding:8px}.panel{padding:12px}}
+.small{font-size:13px;color:#64748b}
+@media(max-width:600px){
+ body{padding:8px}
+ .panel{padding:12px}
+}
 </style>
 </head>
+
 <body>
 <div class="container">
 
@@ -57,6 +65,7 @@ th{background:#edf4fb}
 
 <div class="panel">
 <h3>सभासद शोधा</h3>
+
 <input id="search" placeholder="नाव / मोबाईल / गाव" oninput="renderMembers()">
 
 <select id="typeFilter" onchange="renderMembers()">
@@ -96,7 +105,8 @@ th{background:#edf4fb}
 </div>
 
 <div class="panel modal" id="activationPanel">
-<h3>सदस्यता सक्रिय करा</h3>
+<h3>सदस्यता सक्रिय करा / Renew करा</h3>
+
 <p id="selectedName"></p>
 
 <label>पेमेंट रक्कम (₹)</label>
@@ -114,31 +124,77 @@ th{background:#edf4fb}
 
 <p id="durationInfo"></p>
 
-<button class="green" id="activateBtn" onclick="activateMember()">पेमेंट नोंदवा व सदस्यता सक्रिय करा</button>
+<p class="small">
+टीप: प्रत्यक्ष पैसे मिळाल्यानंतरच पेमेंट नोंदवा.
+</p>
+
+<button class="green" id="activateBtn" onclick="activateMember()">
+पेमेंट नोंदवा व सदस्यता सक्रिय करा
+</button>
+
 <button class="grey" onclick="closePanel()">रद्द करा</button>
 </div>
 
 <button class="grey" onclick="logoutAdmin()">Logout</button>
+
 </div>
 </div>
 
 <script type="module">
+
 import {auth,db} from "./firebase-config.js";
 
 import {
- onAuthStateChanged,signOut
+ onAuthStateChanged,
+ signOut
 } from "https://www.gstatic.com/firebasejs/11.6.0/firebase-auth.js";
 
 import {
- doc,getDoc,collection,getDocs,updateDoc,serverTimestamp,setDoc
+ doc,
+ getDoc,
+ collection,
+ getDocs,
+ updateDoc,
+ serverTimestamp,
+ writeBatch
 } from "https://www.gstatic.com/firebasejs/11.6.0/firebase-firestore.js";
 
 const collections=[
- {key:"citizen",collection:"citizens",name:"नागरिक",months:12,fee:49},
- {key:"shopkeeper",collection:"shopkeepers",name:"दुकानदार",months:1,fee:149},
- {key:"farmer",collection:"farmers",name:"शेतकरी",months:6,fee:149},
- {key:"professional",collection:"professionals",name:"व्यावसायिक",months:3,fee:149},
- {key:"worker",collection:"workers",name:"मजूर",months:3,fee:149}
+ {
+  key:"citizen",
+  collection:"citizens",
+  name:"नागरिक",
+  months:12,
+  fee:49
+ },
+ {
+  key:"shopkeeper",
+  collection:"shopkeepers",
+  name:"दुकानदार",
+  months:1,
+  fee:149
+ },
+ {
+  key:"farmer",
+  collection:"farmers",
+  name:"शेतकरी",
+  months:6,
+  fee:149
+ },
+ {
+  key:"professional",
+  collection:"professionals",
+  name:"व्यावसायिक",
+  months:3,
+  fee:149
+ },
+ {
+  key:"worker",
+  collection:"workers",
+  name:"मजूर",
+  months:3,
+  fee:149
+ }
 ];
 
 let members=[];
@@ -147,7 +203,10 @@ let admin=null;
 let processing=false;
 
 const $=id=>document.getElementById(id);
-const today=()=>new Date().toLocaleDateString("en-CA");
+
+const today=()=>{
+ return new Date().toLocaleDateString("en-CA");
+};
 
 function msg(text,color="#0756a5"){
  $("message").textContent=text;
@@ -158,13 +217,16 @@ function escapeText(value){
  return String(value??"");
 }
 
+// ADMIN AUTH CHECK
 onAuthStateChanged(auth,async user=>{
+
  if(!user){
   location.href="admin-login.html";
   return;
  }
 
  try{
+
   const a=await getDoc(doc(db,"admins",user.uid));
 
   if(!a.exists()||a.data().active!==true){
@@ -174,26 +236,42 @@ onAuthStateChanged(auth,async user=>{
   }
 
   admin=user;
+
   $("loading").style.display="none";
   $("main").style.display="block";
+
   $("paidDate").value=today();
 
   await loadMembers();
 
  }catch(e){
-  $("loading").textContent="Admin तपासणी अयशस्वी: "+e.message;
+
+  $("loading").textContent=
+   "Admin तपासणी अयशस्वी: "+e.message;
+
  }
+
 });
 
+// LOAD MEMBERS
 window.loadMembers=async function(){
+
+ if(!admin)return;
+
  msg("सभासद माहिती लोड होत आहे...");
+
  members=[];
 
  try{
+
   for(const c of collections){
-   const snap=await getDocs(collection(db,c.collection));
+
+   const snap=await getDocs(
+    collection(db,c.collection)
+   );
 
    snap.forEach(d=>{
+
     members.push({
      id:d.id,
      ...d.data(),
@@ -203,67 +281,111 @@ window.loadMembers=async function(){
      months:c.months,
      fee:c.fee
     });
+
    });
+
   }
 
   updateStats();
   renderMembers();
+
   msg("सभासद माहिती अपडेट झाली.","green");
 
  }catch(e){
+
   msg("माहिती लोड झाली नाही: "+e.message,"red");
+
  }
+
 };
 
+// STATUS CHECK
 function getStatus(m){
- if(m.membership==="basic")return "basic";
 
- if(m.membershipStart && m.membershipEnd){
+ if(m.membership==="basic"){
+  return "basic";
+ }
+
+ if(m.membershipEnd){
+
   const end=m.membershipEnd.toDate
    ?m.membershipEnd.toDate()
    :new Date(m.membershipEnd);
 
-  if(end<new Date(new Date().toDateString()))return "expired";
+  if(!isNaN(end.getTime())){
+
+   const todayStart=new Date();
+   todayStart.setHours(0,0,0,0);
+
+   if(end<todayStart){
+    return "expired";
+   }
+
+  }
+
  }
 
  return m.membership||"pending";
 }
 
+// STATS
 function updateStats(){
+
  $("total").textContent=members.length;
- $("pending").textContent=members.filter(m=>getStatus(m)==="pending").length;
- $("active").textContent=members.filter(m=>getStatus(m)==="active").length;
- $("expired").textContent=members.filter(m=>getStatus(m)==="expired").length;
+
+ $("pending").textContent=
+  members.filter(m=>getStatus(m)==="pending").length;
+
+ $("active").textContent=
+  members.filter(m=>getStatus(m)==="active").length;
+
+ $("expired").textContent=
+  members.filter(m=>getStatus(m)==="expired").length;
+
 }
 
+// RENDER MEMBERS
 window.renderMembers=function(){
+
  const search=$("search").value.toLowerCase().trim();
  const type=$("typeFilter").value;
  const status=$("statusFilter").value;
+
  const tbody=$("rows");
 
  tbody.replaceChildren();
 
  const filtered=members.filter(m=>{
-  const text=[m.name,m.mobile,m.village,m.email]
-   .map(escapeText).join(" ").toLowerCase();
+
+  const text=[
+   m.name,
+   m.mobile,
+   m.village,
+   m.email
+  ].map(escapeText).join(" ").toLowerCase();
 
   return text.includes(search)
    &&(!type||m.type===type)
    &&(!status||getStatus(m)===status);
+
  });
 
  if(!filtered.length){
+
   const tr=document.createElement("tr");
   const td=document.createElement("td");
+
   td.colSpan=8;
   td.textContent="सभासद सापडले नाहीत.";
+
   tr.appendChild(td);
   tbody.appendChild(tr);
+
   return;
  }
 
  filtered.forEach(m=>{
+
   const tr=document.createElement("tr");
 
   const values=[
@@ -277,66 +399,115 @@ window.renderMembers=function(){
   ];
 
   values.forEach((v,i)=>{
+
    const td=document.createElement("td");
+
    td.textContent=escapeText(v||"-");
-   if(i===5)td.className="status";
+
+   if(i===5){
+    td.className="status";
+   }
+
    tr.appendChild(td);
+
   });
 
   const action=document.createElement("td");
+
   const currentStatus=getStatus(m);
 
   if(currentStatus==="active"){
+
    action.textContent="आधीच Active";
+
   }else{
+
    const btn=document.createElement("button");
+
    btn.className="green";
-   btn.textContent=currentStatus==="expired"?"Renew करा":"सक्रिय करा";
+
+   btn.textContent=
+    currentStatus==="expired"
+     ?"Renew करा"
+     :"सक्रिय करा";
+
    btn.onclick=()=>selectMember(m);
+
    action.appendChild(btn);
+
   }
 
   tr.appendChild(action);
   tbody.appendChild(tr);
+
  });
+
 };
 
+// DATE FORMAT
 function formatDate(value){
+
  if(!value)return "-";
 
- const d=value.toDate?value.toDate():new Date(value);
+ const d=value.toDate
+  ?value.toDate()
+  :new Date(value);
 
- return isNaN(d.getTime())?"-":d.toLocaleDateString("en-IN");
+ return isNaN(d.getTime())
+  ?"-"
+  :d.toLocaleDateString("en-IN");
+
 }
 
+// SELECT MEMBER
 window.selectMember=function(m){
+
  if(getStatus(m)==="active"){
+
   msg("ही सदस्यता आधीच Active आहे.","red");
   return;
+
  }
 
  selected=m;
 
  $("activationPanel").style.display="block";
- $("selectedName").textContent=m.name+" | "+m.typeName+" | "+m.mobile;
+
+ $("selectedName").textContent=
+  m.name+" | "+m.typeName+" | "+m.mobile;
+
  $("paidAmount").value=m.fee;
+
  $("durationInfo").textContent=
-  "सदस्यता कालावधी: "+m.months+" महिने ("+
-  (m.type==="citizen"?"1 वर्ष":"")+")";
+  "सदस्यता कालावधी: "+m.months+" महिने"+
+  (m.type==="citizen"?" (1 वर्ष)":"");
 
- $("activationPanel").scrollIntoView({behavior:"smooth"});
+ $("paidDate").value=today();
+
+ $("activationPanel").scrollIntoView({
+  behavior:"smooth"
+ });
+
 };
 
+// CLOSE PANEL
 window.closePanel=function(){
+
  selected=null;
+
  $("activationPanel").style.display="none";
+
 };
 
+// ADD MONTHS
 function addMonths(date,months){
+
  const result=new Date(date);
+
  const day=result.getDate();
 
  result.setDate(1);
+
  result.setMonth(result.getMonth()+months);
 
  const last=new Date(
@@ -348,97 +519,195 @@ function addMonths(date,months){
  result.setDate(Math.min(day,last));
 
  return result;
+
 }
 
+// ACTIVATE MEMBERSHIP
 window.activateMember=async function(){
- if(!selected||!admin||processing)return;
+
+ if(!selected||!admin||processing){
+  return;
+ }
 
  if(getStatus(selected)==="active"){
+
   msg("ही सदस्यता आधीच Active आहे.","red");
   return;
+
  }
 
  const amount=Number($("paidAmount").value);
+
  const method=$("paidMethod").value;
+
  const date=$("paidDate").value;
 
  if(!amount||amount<=0||!date){
+
   msg("योग्य रक्कम आणि तारीख भरा.","red");
   return;
+
  }
 
  if(amount!==selected.fee){
-  msg("या सभासदासाठी निर्धारित फी ₹"+selected.fee+" आहे.","red");
+
+  msg(
+   "या सभासदासाठी निर्धारित फी ₹"+selected.fee+" आहे.",
+   "red"
+  );
+
   return;
+
  }
 
- if(!confirm(
-  "प्रत्यक्ष ₹"+amount+" मिळाले आहेत आणि "+
-  selected.typeName+" सदस्यता सक्रिय करायची आहे का?"
-  )){
+ const paymentDate=new Date(date+"T12:00:00");
+
+ if(isNaN(paymentDate.getTime())){
+
+  msg("पेमेंट तारीख योग्य नाही.","red");
   return;
+
  }
+
+ if(paymentDate>new Date()){
+
+  msg("भविष्यातील पेमेंट तारीख स्वीकारता येणार नाही.","red");
+  return;
+
+ }
+
+ const confirmed=confirm(
+  "प्रत्यक्ष ₹"+amount+" मिळाले आहेत का?\n\n"+
+  selected.typeName+" सदस्यता सक्रिय करायची आहे का?"
+ );
+
+ if(!confirmed)return;
 
  processing=true;
+
  $("activateBtn").disabled=true;
 
+ msg("पेमेंट व सदस्यता नोंदवली जात आहे...");
+
  try{
+
+  // आधी नवीनतम सदस्य माहिती तपासा
+  const memberRef=doc(
+   db,
+   selected.collectionName,
+   selected.id
+  );
+
+  const latest=await getDoc(memberRef);
+
+  if(!latest.exists()){
+
+   throw new Error("सभासदाची माहिती उपलब्ध नाही.");
+
+  }
+
+  const latestData=latest.data();
+
+  const currentStatus=getStatus(latestData);
+
+  if(currentStatus==="active"){
+
+   throw new Error("ही सदस्यता आधीच Active आहे. Refresh करा.");
+
+  }
+
+  // Membership dates
   const start=new Date(date+"T12:00:00");
+
   const end=addMonths(start,selected.months);
 
-  const memberRef=doc(db,selected.collectionName,selected.id);
+  // नवीन Payment Document
   const paymentRef=doc(collection(db,"payments"));
 
-  const receiptNo="DW-"+date.replaceAll("-","")+"-"+
+  const receiptNo=
+   "DW-"+date.replaceAll("-","")+"-"+
    paymentRef.id.substring(0,8).toUpperCase();
 
-  // प्रथम पेमेंट नोंद
-  await setDoc(paymentRef,{
-   receiptNo,
+  // ATOMIC BATCH
+  // पेमेंट आणि Membership एकाच वेळी Save होतील.
+  const batch=writeBatch(db);
+
+  batch.set(paymentRef,{
+
+   receiptNo:receiptNo,
+
    memberName:selected.name||"",
+
    mobile:selected.mobile||"",
+
    memberType:selected.type,
-   amount,
-   method,
-   date,
+
+   amount:amount,
+
+   method:method,
+
+   date:date,
+
    createdBy:admin.uid,
+
    createdAt:serverTimestamp()
+
   });
 
-  // त्यानंतर सदस्यता सक्रिय
-  await updateDoc(memberRef,{
+  batch.update(memberRef,{
+
    membership:"active",
+
    membershipStart:start,
+
    membershipEnd:end
+
   });
+
+  // दोन्ही ऑपरेशन्स एकत्र Commit
+  await batch.commit();
 
   alert(
-   "सदस्यता सक्रिय झाली!\n"+
+   "सदस्यता सक्रिय झाली!\n\n"+
    "पावती क्रमांक: "+receiptNo+
+   "\nरक्कम: ₹"+amount+
+   "\nपेमेंट पद्धत: "+method+
    "\nसमाप्ती तारीख: "+end.toLocaleDateString("en-IN")
   );
 
   closePanel();
+
   await loadMembers();
 
  }catch(e){
+
   console.error(e);
+
   msg(
    "प्रक्रिया पूर्ण झाली नाही: "+e.message+
-   " पेमेंट नोंदले गेले आहे का ते तपासा; पुन्हा पेमेंट नोंदवू नका.",
+   " पुन्हा पेमेंट करण्याआधी माहिती Refresh करून तपासा.",
    "red"
   );
 
  }finally{
+
   processing=false;
+
   $("activateBtn").disabled=false;
+
  }
+
 };
 
+// LOGOUT
 window.logoutAdmin=async function(){
+
  await signOut(auth);
+
  location.href="admin-login.html";
+
 };
+
 </script>
 </body>
 </html>
