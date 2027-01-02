@@ -4,6 +4,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#1e3a8a">
 <title>मिळालेल्या पैशांचा इतिहास | Digital Wani</title>
 <style>
 *{box-sizing:border-box}
@@ -55,7 +56,7 @@ input{width:100%;padding:11px;border:1px solid #bfdbfe;border-radius:8px;margin-
 <p style="font-size:13px;color:#64748b;line-height:1.6">
 ही माहिती मजुरीच्या नोंदींमध्ये भरलेल्या मिळालेल्या रकमेवर आधारित आहे. ही स्वतंत्र बँक किंवा UPI व्यवहारांची पावती नाही.
 </p>
-<button type="button" id="refreshBtn">↻ पुन्हा लोड करा</button>
+<button type="button" id="refreshBtn" disabled>↻ पुन्हा लोड करा</button>
 <div id="message"></div>
 <div id="records">खाते तपासले जात आहे...</div>
 </div>
@@ -78,6 +79,7 @@ let allRecords=[];
 let currentUser=null;
 let accountVerified=false;
 let loading=false;
+let requestNumber=0;
 
 function money(n){
  return "₹"+Number(n||0).toLocaleString("en-IN",{
@@ -90,6 +92,20 @@ function safe(value){
   "&":"&amp;","<":"&lt;",">":"&gt;",
   '"':"&quot;","'":"&#039;"
  }[ch]));
+}
+
+function getMembershipEndDate(value){
+ if(!value || typeof value.toDate!=="function"){
+  return null;
+ }
+
+ const date=value.toDate();
+
+ if(!(date instanceof Date)||isNaN(date.getTime())){
+  return null;
+ }
+
+ return date;
 }
 
 function showMessage(text,success=false){
@@ -162,6 +178,7 @@ function applySearch(){
 async function loadRecords(){
  if(!currentUser||!accountVerified||loading)return;
 
+ const uid=currentUser.uid;
  loading=true;
  $("refreshBtn").disabled=true;
  $("records").textContent="माहिती लोड होत आहे...";
@@ -169,10 +186,14 @@ async function loadRecords(){
  try{
   const q=query(
    collection(db,"workerWages"),
-   where("workerId","==",currentUser.uid)
+   where("workerId","==",uid)
   );
 
   const result=await getDocs(q);
+
+  if(!accountVerified||auth.currentUser?.uid!==uid){
+   return;
+  }
 
   allRecords=result.docs.map(d=>({
    id:d.id,
@@ -191,16 +212,23 @@ async function loadRecords(){
    "माहिती लोड झाली नाही. कृपया इंटरनेट किंवा Rules तपासा.";
  }finally{
   loading=false;
-  $("refreshBtn").disabled=false;
+  $("refreshBtn").disabled=!accountVerified;
  }
 }
 
 onAuthStateChanged(auth,async user=>{
+ const thisRequest=++requestNumber;
+
  accountVerified=false;
  currentUser=null;
  allRecords=[];
+ loading=false;
 
  $("refreshBtn").disabled=true;
+ $("records").textContent="खाते तपासले जात आहे...";
+ $("total").textContent="₹0";
+ $("paid").textContent="₹0";
+ $("due").textContent="₹0";
 
  if(!user){
   location.href="worker-login.html";
@@ -211,6 +239,10 @@ onAuthStateChanged(auth,async user=>{
 
  try{
   const profile=await getDoc(doc(db,"workers",user.uid));
+
+  if(thisRequest!==requestNumber||auth.currentUser?.uid!==user.uid){
+   return;
+  }
 
   if(!profile.exists()||profile.data().role!=="worker"){
    $("records").textContent="मजूर खाते उपलब्ध नाही.";
@@ -225,6 +257,20 @@ onAuthStateChanged(auth,async user=>{
    return;
   }
 
+  const endDate=getMembershipEndDate(p.membershipEnd);
+
+  if(!endDate){
+   $("records").textContent=
+    "सदस्यत्वाची वैध समाप्ती तारीख उपलब्ध नाही. Admin शी संपर्क करा.";
+   return;
+  }
+
+  if(endDate.getTime()<Date.now()){
+   $("records").textContent=
+    "तुमच्या सदस्यत्वाची मुदत संपली आहे. नूतनीकरणासाठी Admin शी संपर्क करा.";
+   return;
+  }
+
   accountVerified=true;
   $("refreshBtn").disabled=false;
 
@@ -232,7 +278,12 @@ onAuthStateChanged(auth,async user=>{
 
  }catch(error){
   console.error(error);
+
+  if(thisRequest!==requestNumber)return;
+
   $("records").textContent="खाते तपासता आले नाही. पुन्हा प्रयत्न करा.";
+  accountVerified=false;
+  $("refreshBtn").disabled=true;
  }
 });
 
