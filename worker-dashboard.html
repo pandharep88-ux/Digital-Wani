@@ -21,8 +21,7 @@ main{max-width:950px;margin:auto;padding:16px}
 button{background:#b91c1c;color:white;border:0;padding:12px 18px;border-radius:9px;font-size:15px;cursor:pointer}
 button:disabled{opacity:.6;cursor:not-allowed}
 #status{color:#92400e;line-height:1.6}
-#membership{line-height:1.7}
-#workInfo{line-height:1.7}
+#membership,#workInfo{line-height:1.7}
 footer{text-align:center;color:#64748b;padding:20px}
 @media(min-width:650px){.grid{grid-template-columns:repeat(3,1fr)}}
 </style>
@@ -96,7 +95,6 @@ import {
 
 const $=id=>document.getElementById(id);
 
-let currentUser=null;
 let requestNumber=0;
 let loggingOut=false;
 
@@ -122,12 +120,32 @@ function resetDashboard(){
  $("status").textContent="कृपया थांबा...";
 }
 
+function getMembershipEndDate(value){
+ if(!value || typeof value.toDate!=="function"){
+  return null;
+ }
+
+ const date=value.toDate();
+
+ if(!(date instanceof Date)||isNaN(date.getTime())){
+  return null;
+ }
+
+ return date;
+}
+
+function formatDate(date){
+ return date.toLocaleDateString("en-IN",{
+  day:"2-digit",
+  month:"2-digit",
+  year:"numeric"
+ });
+}
+
 lockFeatures();
 
 onAuthStateChanged(auth,async user=>{
  const thisRequest=++requestNumber;
-
- currentUser=user;
 
  if(loggingOut)return;
 
@@ -166,19 +184,12 @@ onAuthStateChanged(auth,async user=>{
    rejected:"नामंजूर"
   };
 
-  const membership={
-   pending:"प्रलंबित",
-   active:"सक्रिय",
-   expired:"मुदत संपली"
-  };
-
   const a=approval[p.approval]||p.approval||"—";
-  const m=membership[p.membership]||p.membership||"—";
-
-  $("membership").textContent=
-   "मंजुरी: "+a+" | सदस्यत्व: "+m;
 
   if(p.approval!=="approved"){
+   $("membership").textContent=
+    "मंजुरी: "+a;
+
    lockFeatures();
 
    if(p.approval==="rejected"){
@@ -192,12 +203,44 @@ onAuthStateChanged(auth,async user=>{
   }
 
   if(p.membership!=="active"){
+   $("membership").textContent=
+    "मंजुरी: मंजूर | सदस्यत्व: सक्रिय नाही";
+
    lockFeatures();
 
    $("status").textContent=
     "तुमचे सदस्यत्व सक्रिय नाही. सदस्यत्व सक्रिय झाल्यानंतर कामाच्या सुविधा सुरू होतील.";
    return;
   }
+
+  const endDate=getMembershipEndDate(p.membershipEnd);
+
+  if(!endDate){
+   $("membership").textContent=
+    "मंजुरी: मंजूर | सदस्यत्व: समाप्ती तारीख उपलब्ध नाही";
+
+   lockFeatures();
+
+   $("status").textContent=
+    "सदस्यत्वाची वैध समाप्ती तारीख उपलब्ध नाही. कृपया Admin शी संपर्क करा.";
+   return;
+  }
+
+  if(endDate.getTime()<Date.now()){
+   $("membership").textContent=
+    "मंजुरी: मंजूर | सदस्यत्व: मुदत संपली ("+
+    formatDate(endDate)+")";
+
+   lockFeatures();
+
+   $("status").textContent=
+    "तुमच्या सदस्यत्वाची मुदत संपली आहे. नूतनीकरणासाठी Admin शी संपर्क करा.";
+   return;
+  }
+
+  $("membership").textContent=
+   "मंजुरी: मंजूर | सदस्यत्व: सक्रिय | समाप्ती तारीख: "+
+   formatDate(endDate);
 
   unlockFeatures();
 
