@@ -1,3 +1,4 @@
+
 <!DOCTYPE html>
 <html lang="mr">
 <head>
@@ -15,10 +16,11 @@ h3{color:#9a3412;border-bottom:1px solid #fed7aa;padding-bottom:10px}
 .item{padding:12px 0;border-bottom:1px solid #eee;display:flex;justify-content:space-between;gap:12px}
 .item span:first-child{color:#64748b}
 .item span:last-child{font-weight:bold;text-align:right;overflow-wrap:anywhere}
-.status{padding:12px;border-radius:9px;background:#ffedd5;margin:12px 0}
+.item a{color:#075985;text-decoration:none}
+.status{padding:12px;border-radius:9px;background:#ffedd5;margin:12px 0;overflow-wrap:anywhere}
 button{border:0;padding:12px 17px;border-radius:9px;background:#9a3412;color:white;font-size:15px;cursor:pointer;margin:5px}
 button:disabled{opacity:.6}
-#message{color:#b91c1c}
+#message{color:#b91c1c;line-height:1.6}
 footer{text-align:center;color:#64748b;padding:20px}
 </style>
 </head>
@@ -62,43 +64,82 @@ footer{text-align:center;color:#64748b;padding:20px}
 
 <script type="module">
 import {auth,db} from "./firebase-config.js";
-import {onAuthStateChanged,signOut} from "https://www.gstatic.com/firebasejs/11.6.0/firebase-auth.js";
-import {doc,getDoc} from "https://www.gstatic.com/firebasejs/11.6.0/firebase-firestore.js";
+
+import {
+onAuthStateChanged,
+signOut
+} from "https://www.gstatic.com/firebasejs/11.6.0/firebase-auth.js";
+
+import {
+doc,
+getDoc
+} from "https://www.gstatic.com/firebasejs/11.6.0/firebase-firestore.js";
 
 const $=id=>document.getElementById(id);
 let currentUser=null;
+let loading=false;
 
 function show(id,value){
-$(id).textContent=value===undefined||value===null||value===""?"—":String(value);
+$(id).textContent=
+value===undefined||value===null||value===""?"—":String(value);
 }
 
 function dateText(value){
 if(!value)return "—";
-const d=value.toDate?value.toDate():new Date(value);
+
+let d;
+
+if(typeof value.toDate==="function"){
+d=value.toDate();
+}else if(typeof value==="string"||typeof value==="number"){
+d=new Date(value);
+}else{
+return "—";
+}
+
 return isNaN(d.getTime())?"—":d.toLocaleDateString("en-IN");
 }
 
 onAuthStateChanged(auth,async user=>{
-currentUser=user;
+if(loading)return;
 
 if(!user){
 location.href="worker-login.html";
 return;
 }
 
+loading=true;
+currentUser=user;
+
 try{
+$("message").textContent="प्रोफाइल माहिती लोड होत आहे...";
+
 const snap=await getDoc(doc(db,"workers",user.uid));
 
 if(!snap.exists()||snap.data().role!=="worker"){
-$("message").textContent="मजूर खाते सापडले नाही.";
+$("message").textContent="मजूर खाते सापडले नाही. कृपया योग्य खात्याने लॉगिन करा.";
+await signOut(auth);
+location.href="worker-login.html";
 return;
 }
 
 const p=snap.data();
 
 show("name",p.name);
-show("mobile",p.mobile);
 show("email",p.email||user.email);
+
+const mobile=String(p.mobile||"").replace(/\D/g,"");
+
+if(mobile.length===10){
+$("mobile").innerHTML="";
+const link=document.createElement("a");
+link.href="tel:"+mobile;
+link.textContent=p.mobile+" (कॉल करा)";
+$("mobile").appendChild(link);
+}else{
+show("mobile",p.mobile);
+}
+
 show("workType",p.workType);
 show("experience",p.experience!==undefined?p.experience+" वर्षे":"—");
 show("dailyWage",p.dailyWage!==undefined?"₹"+p.dailyWage:"—");
@@ -124,19 +165,26 @@ show("membership","सदस्यत्व: "+(membership[p.membership]||p.memb
 show("startDate",dateText(p.membershipStart));
 show("endDate",dateText(p.membershipEnd));
 
+$("message").textContent="प्रोफाइल माहिती यशस्वीरीत्या लोड झाली.";
+
 }catch(e){
+console.error(e);
 $("message").textContent="माहिती लोड झाली नाही. कृपया पुन्हा प्रयत्न करा.";
+}finally{
+loading=false;
 }
 });
 
 $("logout").onclick=async()=>{
 if(!currentUser)return;
+
 $("logout").disabled=true;
+
 try{
 await signOut(auth);
 location.href="worker-login.html";
 }catch(e){
-$("message").textContent="लॉगआउट झाले नाही.";
+$("message").textContent="लॉगआउट झाले नाही. पुन्हा प्रयत्न करा.";
 $("logout").disabled=false;
 }
 };
